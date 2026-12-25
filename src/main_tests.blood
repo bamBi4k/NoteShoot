@@ -1,0 +1,22 @@
+namespace app
+
+fn open_app() -> native.Test<State, Msg> {
+    native.Test.open<State, Msg>(State { ready: true }, draw, on)
+}
+
+test "writing and deleting a note" {
+    let t = open_app()
+    t.tap("nav/home/page/ui/new")
+    t.type_text("nav/edit/page/ui/win/in/title", "Milk")
+    assert t.text("nav/home/page/ui/list/1/win/in/title") == "Milk"
+    t.tap("nav/edit/page/ui/tools/delete")
+    t.reply("alert", 1, "")
+    assert t.app.state.notes.is_empty()
+}
+
+test "an empty note is dropped" {
+    let t = open_app()
+    t.tap("nav/home/page/ui/new")
+    t.back()
+    assert t.app.state.notes.is_empty()
+}

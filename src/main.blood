@@ -1,0 +1,189 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct Note { id: u64, title: str, body: str }
+
+@derive(std.Json)
+pub struct State {
+    notes: Vec<Note> = []
+    query: str = ""
+    open: u64 = 0
+    next: u64 = 1
+    ready: bool = false
+}
+
+@derive(Eq)
+pub enum Msg {
+    Loaded(bool, str)
+    Search(str)
+    New
+    Open(u64)
+    Title(str)
+    Body(str)
+    Close
+    AskDelete
+    Delete
+    Keep
+}
+
+const RED: native.Color = native.rgb(0xE0122E)
+const DARK: native.Color = native.rgb(0x6E0715)
+const BLACK: native.Color = native.rgb(0x070203)
+const PANEL: native.Color = native.rgb(0x160507)
+const PALE: native.Color = native.rgb(0xFF9AA5)
+
+priv fn text(f: native.Font, size: f32, color: native.Color) -> native.Style {
+    native.Style { font: f, font_size: size, color }
+}
+
+priv fn button(mut v: native.View<Msg>, key: str, label: str, move msg: Msg) {
+    let f = v.font("VT323")
+    let style = native.Style { padding_x: 14.0, padding_y: 8.0, border_width: 3.0, border_color: RED, background: BLACK, press_background: DARK, ..text(f, 24.0, PALE) }
+    v.button(key, label, move msg, style)
+}
+
+priv fn window(mut v: native.View<Msg>, key: str, title: str, grow: f32, body: |mut native.View<Msg>|) {
+    let f = v.font("VT323")
+    v.col(key, native.Style { flex: grow, border_width: 3.0, border_color: RED, background: PANEL, opacity: 0.93 }) { v =>
+        v.row("bar", native.Style { background: RED, padding_x: 8.0, justify: .Between }) { v =>
+            v.text("name", title, text(f, 20.0, BLACK))
+            v.text("deco", "_ [] X", text(f, 20.0, BLACK))
+        }
+        v.col("in", native.Style { flex: grow, padding: 10.0, gap: 4.0 }) { v => body(mut v) }
+    }
+}
+
+priv fn screen(mut v: native.View<Msg>, body: |mut native.View<Msg>|) {
+    v.col("page", native.Style { flex: 1.0, background: BLACK }) { v =>
+        v.image("grain", "asset:grain.png", .Cover, native.Style { position: .Absolute, top: 0.0, left: 0.0, right: 0.0, bottom: 0.0 })
+        v.col("ui", native.Style { flex: 1.0, padding_x: 14.0, gap: 12.0, padding_top: v.env.top + 12.0, padding_bottom: v.env.bottom + v.env.keyboard + 12.0 }) { v => body(mut v) }
+    }
+}
+
+priv fn State.keep(s: State, mut cmds: native.Cmds<Msg>) { cmds.save("notes", std.json.encode(s.notes)) }
+
+priv fn State.index(s: State) -> i64 {
+    let i: i64 = 0
+    for n in s.notes {
+        if n.id == s.open { return i }
+        i += 1
+    }
+    -1
+}
+
+priv fn State.remove_open(mut s: State) {
+    let i = s.index()
+    if i >= 0 {
+        let gone = s.notes.remove(i.to_u64()) catch { _ => return }
+    }
+    s.open = 0
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Loaded(ok, body) => {
+            if ok { s.notes = std.json.decode<Vec<Note>>(body) catch { _ => [] } }
+            for n in s.notes {
+                if n.id >= s.next { s.next = n.id + 1 }
+            }
+            s.ready = true
+        }
+        .Search(text) => { s.query = move text }
+        .New => {
+            if !s.ready { return }
+            s.notes.insert(0, Note { id: s.next, title: "", body: "" }) catch { _ => return }
+            s.open = s.next
+            s.next += 1
+        }
+        .Open(id) => { s.open = id }
+        .Title(text) => {
+            let i = s.index()
+            if i < 0 { return }
+            s.notes[i.to_u64()].title = move text
+            s.keep(mut cmds)
+        }
+        .Body(text) => {
+            let i = s.index()
+            if i < 0 { return }
+            s.notes[i.to_u64()].body = move text
+            s.keep(mut cmds)
+        }
+        .Close => {
+            let i = s.index()
+            if i >= 0 && s.notes[i.to_u64()].title.trim().len() == 0 && s.notes[i.to_u64()].body.trim().len() == 0 {
+                s.remove_open()
+                s.keep(mut cmds)
+            }
+            s.open = 0
+        }
+        .AskDelete => {
+            cmds.ask("Delete note?", "This can't be undone.", [
+                native.Choice { label: "Keep", msg: .Keep, cancel: true },
+                native.Choice { label: "Delete", msg: .Delete, danger: true },
+            ])
+        }
+        .Delete => {
+            s.remove_open()
+            s.keep(mut cmds)
+        }
+        .Keep => {}
+    }
+}
+
+priv fn home(s: State, mut v: native.View<Msg>) {
+    let f = v.font("VT323")
+    screen(mut v) { v =>
+        v.text("logo", "BLOOD_NOTES.EXE", text(f, 40.0, RED))
+        v.field("search", s.query, native.Field { placeholder: "> search_", placeholder_color: DARK, tint: RED }, native.Style { height: 50.0, padding_x: 10.0, border_width: 3.0, border_color: DARK, background: BLACK, ..text(f, 24.0, PALE) }) { move t => .Search(move t) }
+        v.scroll("list", native.Style { flex: 1.0, gap: 12.0 }) { v =>
+            if s.ready && s.notes.is_empty() {
+                v.text("empty", "C:\\> no files found. Press [+ NEW]", text(f, 24.0, PALE))
+            }
+            let q = s.query.lower()
+            for n in s.notes {
+                if !n.title.lower().contains(q) && !n.body.lower().contains(q) { continue }
+                v.col("${n.id}", native.Style { press_opacity: 0.6 }) { v =>
+                    v.on_press(.Open(n.id))
+                    let title = if n.title.len() == 0 { "untitled" } else { n.title }
+                    window(mut v, "win", "note_${n.id}.txt", -1.0) { v =>
+                        v.text("title", title, text(f, 28.0, RED))
+                        v.lines("body", n.body, 2, text(f, 21.0, PALE))
+                    }
+                }
+            }
+        }
+        button(mut v, "new", "[+ NEW]", .New)
+    }
+}
+
+priv fn editor(s: State, i: u64, mut v: native.View<Msg>) {
+    let f = v.font("VT323")
+    screen(mut v) { v =>
+        v.row("tools", native.Style { justify: .Between }) { v =>
+            button(mut v, "back", "[< BACK]", .Close)
+            button(mut v, "delete", "[DEL]", .AskDelete)
+        }
+        window(mut v, "win", "edit.exe", 1.0) { v =>
+            v.field("title", s.notes[i].title, native.Field { placeholder: "title_", placeholder_color: DARK, tint: RED }, native.Style { height: 52.0, border_bottom: 3.0, border_color: DARK, ..text(f, 32.0, RED) }) { move t => .Title(move t) }
+            v.field("body", s.notes[i].body, native.Field { placeholder: "> type here_", placeholder_color: DARK, multiline: true, tint: RED }, native.Style { flex: 1.0, ..text(f, 24.0, PALE) }) { move t => .Body(move t) }
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.stack("nav") { v =>
+        v.screen("home", native.Screen { header: false, background: BLACK }) { v =>
+            v.status_bar(.Light)
+            home(s, mut v)
+        }
+        let i = s.index()
+        if i >= 0 {
+            v.screen("edit", native.Screen { header: false, background: BLACK }) { v =>
+                v.on_back(.Close)
+                v.status_bar(.Light)
+                editor(s, i.to_u64(), mut v)
+            }
+        }
+    }
+    if !s.ready { v.call("load", "storage", "get", "[\"notes\"]") { move r => .Loaded(r.ok, r.body.clone()) } }
+}
