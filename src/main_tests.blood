@@ -20,3 +20,10 @@ test "an empty note is dropped" {
     t.back()
     assert t.app.state.notes.is_empty()
 }
+
+test "emoji and other scripts are kept" {
+    let t = open_app()
+    t.tap("nav/home/page/ui/new")
+    t.type_text("nav/edit/page/ui/win/in/title", "🩸 Ünïcode 日本語 العربية 👨‍👩‍👧")
+    assert t.text("nav/home/page/ui/list/1/win/in/title") == "🩸 Ünïcode 日本語 العربية 👨‍👩‍👧"
+}

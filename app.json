@@ -49,7 +49,8 @@
             "./assets/VT323.ttf"
           ]
         }
-      ]
+      ],
+      "./plugins/withWidget"
     ]
   }
 }
