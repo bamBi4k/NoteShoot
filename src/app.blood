@@ -5,6 +5,21 @@ namespace hello_blood
 
 priv fn color(c: u32) -> i32 { c.to_i32() }
 
+// Mono theme: everything turns grey except the red accent.
+priv fn tone(ctx: android.content.Context, c: u32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if prefs(ctx)?.get_int("mono", 0i32)? == 0i32 || c % 16777216u32 == 0xE0122Eu32 { return color(c) }
+    let g = (c / 256u32) % 256u32
+    let b = c % 256u32
+    let v = if g > b { g } else { b }
+    let r = (c / 65536u32) % 256u32 / 5u32
+    let y = if v > r { v } else { r }
+    color((c / 16777216u32) * 16777216u32 + y * 65793u32)
+}
+
+priv fn scaled(ctx: android.content.Context, size: f32) -> f32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    size * prefs(ctx)?.get_int("fs", 100i32)?.to_f32() / 100.0f32
+}
+
 priv fn dp(ctx: android.content.Context, v: f32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     (v * ctx.get_resources()?.get_display_metrics()?.field_density()? + 0.5f32).to_i32()
 }
@@ -35,9 +50,9 @@ priv fn put_str(ctx: android.content.Context, key: str, v: str) needs { ns.andro
 
 priv fn box_bg(ctx: android.content.Context, fill: u32, line: u32) -> android.graphics.drawable.GradientDrawable needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let d = android.graphics.drawable.GradientDrawable.new()?
-    d.set_color_int(color(fill))?
+    d.set_color_int(tone(ctx, fill)?)?
     d.set_corner_radius(dp(ctx, 6.0f32)?.to_f32())?
-    d.set_stroke_int_int(dp(ctx, 2.0f32)?, color(line))?
+    d.set_stroke_int_int(dp(ctx, 2.0f32)?, tone(ctx, line)?)?
     d
 }
 
@@ -48,8 +63,8 @@ priv fn pixel_font(ctx: android.content.Context) -> android.graphics.Typeface ne
 priv fn label(ctx: android.content.Context, text: str, size: f32, c: u32) -> android.widget.TextView needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let v = android.widget.TextView.new(ctx)?
     v.set_text(text)?
-    v.set_text_size(size)?
-    v.set_text_color_int(color(c))?
+    v.set_text_size(scaled(ctx, size)?)?
+    v.set_text_color_int(tone(ctx, c)?)?
     v.set_typeface(pixel_font(ctx)?)?
     let p = dp(ctx, 4.0f32)?
     v.set_padding(p, p, p, p)?
@@ -61,9 +76,9 @@ priv fn input(ctx: android.content.Context, hint: str, value: str, size: f32, id
     v.set_id(id)?
     v.set_hint(hint)?
     v.set_text(value)?
-    v.set_text_size(size)?
-    v.set_text_color(color(0xFFFFD6DAu32))?
-    v.set_hint_text_color(color(0xFF8A3A44u32))?
+    v.set_text_size(scaled(ctx, size)?)?
+    v.set_text_color(tone(ctx, 0xFFFFD6DAu32)?)?
+    v.set_hint_text_color(tone(ctx, 0xFF8A3A44u32)?)?
     v.set_typeface(pixel_font(ctx)?)?
     let p = dp(ctx, 14.0f32)?
     v.set_padding(p, p, p, p)?
@@ -113,14 +128,25 @@ priv fn remember(act: android.app.Activity) needs { ns.android.runtime.Jni } fai
 }
 
 // The delete bar floats over the list, so showing it never moves the cards.
+priv fn pair(act: android.app.Activity, bar: android.widget.LinearLayout, a: str, x: i32, b: str, y: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let row = android.widget.LinearLayout.new(ctx)?
+    row.set_orientation(android.widget.LinearLayout.HORIZONTAL()?)?
+    let l = android.widget.LinearLayout_LayoutParams.new_int_int_float(0i32, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?, 1.0f32)?
+    row.add_view_view_layout_params(button(act, a, x, 0i32)?.as_view(), l.as_layout_params())?
+    row.add_view_view_layout_params(button(act, b, y, 0i32)?.as_view(), l.as_layout_params())?
+    add(ctx, bar, row.as_view())?
+}
+
 priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
     let bar = page(ctx)?
-    bar.set_padding(dp(ctx, 16.0f32)?, dp(ctx, 8.0f32)?, dp(ctx, 16.0f32)?, dp(ctx, 24.0f32)?)?
-    bar.set_background_color(color(0xF2160507u32))?
+    bar.set_padding(dp(ctx, 16.0f32)?, dp(ctx, 10.0f32)?, dp(ctx, 16.0f32)?, dp(ctx, 20.0f32)?)?
+    bar.set_background_color(tone(ctx, 0xF5160507u32)?)?
     bar.set_id(103i32)?
-    add(ctx, bar, button(act, "[ DELETE SELECTED ]", 9i32, 0i32)?.as_view())?
-    add(ctx, bar, button(act, "[ CANCEL ]", 10i32, 0i32)?.as_view())?
+    pair(act, bar, "PIN / UNPIN", 11i32, "COPY", 12i32)?
+    pair(act, bar, "DUPLICATE", 8i32, "DELETE", 9i32)?
+    add(ctx, bar, button(act, "DONE", 10i32, 0i32)?.as_view())?
     bar.set_visibility(if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })?
     let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?, 80i32)?
     act.add_content_view(bar.as_view(), lp.as_layout_params())?
@@ -143,14 +169,17 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let p = prefs(ctx)?
     let body = page(ctx)?
     add(ctx, body, label(ctx, "BLOOD_NOTES", 40.0f32, 0xFFE0122Eu32)?.as_view())?
-    add(ctx, body, input(ctx, "> search", query, 20.0f32, 100i32)?.as_view())?
-    add(ctx, body, button(act, "[ SEARCH ]", 6i32, 0i32)?.as_view())?
+    let q0 = p.get_string("q", "")?
+    let search = input(ctx, "> search", q0, 20.0f32, 100i32)?
+    search.add_text_changed_listener(Live { act: act.downgrade()? }.into_java()?)?
+    add(ctx, body, search.as_view())?
     add(ctx, body, button(act, "[ + NEW NOTE ]", 1i32, 0i32)?.as_view())?
+    add(ctx, body, button(act, "[ SETTINGS ]", 13i32, 0i32)?.as_view())?
     if p.get_int("trash", 0i32)? > 0i32 {
         add(ctx, body, button(act, "[ UNDO DELETE ]", 7i32, 0i32)?.as_view())?
     }
     let next = p.get_int("next", 1i32)?
-    let q = query.lower()
+    let _ = query
     // pinned notes first, newest first
     let want = 2i32
     while want > 0i32 {
@@ -159,12 +188,13 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
             if p.get_int("s$id", 0i32)? == want {
                 let t = p.get_string("t$id", "")?
                 let b = p.get_string("b$id", "")?
-                if t.lower().contains(q) || b.lower().contains(q) {
+                if true {
                     let on = p.get_int("x$id", 0i32)? == 1i32
                     let mark = if want == 2i32 { "* " } else { "" }
                     let head = if t.len() == 0 { "untitled" } else { t }
                     let card = label(ctx, "$mark$head\n$b", 22.0f32, 0xFFFF9AA5u32)?
                     card.set_max_lines(3i32)?
+                    card.set_id(1000i32 + id)?
                     let pad = dp(ctx, 16.0f32)?
                     card.set_padding(pad, pad, pad, pad)?
                     card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, if want == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 })?.as_drawable())?
@@ -180,8 +210,76 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     add(ctx, body, label(ctx, "\n\n\n\n", 22.0f32, 0u32)?.as_view())?
     present(act, body)?
     dock(act)?
+    filter(act, q0)?
     let v = act.find_view_by_id(99i32)?
     let _ = v.post(Restore { act: act.downgrade()?, y: p.get_int("y", 0i32)? }.into_java()?)?
+}
+
+priv fn filter(act: android.app.Activity, query: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let p = prefs(act.as_context())?
+    let q = query.lower()
+    let id = p.get_int("next", 1i32)? - 1i32
+    while id > 0i32 {
+        if shown(act, 1000i32 + id)? {
+            let hit = p.get_string("t$id", "")?.lower().contains(q) || p.get_string("b$id", "")?.lower().contains(q)
+            act.find_view_by_id(1000i32 + id)?.set_visibility(if hit { 0i32 } else { 8i32 })?
+        }
+        id -= 1i32
+    }
+}
+
+priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let p = prefs(ctx)?
+    let body = page(ctx)?
+    body.set_id(107i32)?
+    add(ctx, body, button(act, "[ < BACK ]", 14i32, 0i32)?.as_view())?
+    add(ctx, body, label(ctx, "FONT SIZE", 26.0f32, 0xFFE0122Eu32)?.as_view())?
+    let sample = label(ctx, "The quick brown fox. 🩸", 22.0f32, 0xFFFFD6DAu32)?
+    sample.set_id(108i32)?
+    add(ctx, body, sample.as_view())?
+    let bar = android.widget.SeekBar.new(ctx)?
+    bar.set_max(90i32)?
+    bar.set_progress(p.get_int("fs", 100i32)? - 70i32)?
+    bar.set_on_seek_bar_change_listener(Slide { act: act.downgrade()? }.into_java()?)?
+    add(ctx, body, bar.as_view())?
+    add(ctx, body, button(act, if p.get_int("mono", 0i32)? == 1i32 { "THEME: MONO BLOOD" } else { "THEME: CLASSIC RED" }, 15i32, 0i32)?.as_view())?
+    present(act, body)?
+}
+
+priv fn copy_text(ctx: android.content.Context, text: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let svc = ctx.get_system_service("clipboard")?
+    android.content.ClipboardManager.from_raw(svc.raw).set_primary_clip(android.content.ClipData.new_plain_text("note", text)?)?
+    android.widget.Toast.make_text(ctx, "Copied", 0i32)?.show()?
+}
+
+// Runs one action on every selected note.
+priv fn bulk(act: android.app.Activity, action: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let p = prefs(ctx)?
+    let joined = ""
+    let id = p.get_int("next", 1i32)? - 1i32
+    while id > 0i32 {
+        if p.get_int("x$id", 0i32)? == 1i32 {
+            let t = p.get_string("t$id", "")?
+            let b = p.get_string("b$id", "")?
+            if action == 11i32 {
+                put_int(ctx, "s$id", if p.get_int("s$id", 1i32)? == 2i32 { 1i32 } else { 2i32 })?
+                touch(ctx, id)?
+            }
+            if action == 8i32 {
+                let copy = create(ctx)?
+                put_str(ctx, "t$copy", t)?
+                put_str(ctx, "b$copy", b)?
+                touch(ctx, copy)?
+            }
+            joined = "$joined$t\n$b\n\n"
+        }
+        id -= 1i32
+    }
+    if action == 12i32 { copy_text(ctx, joined)? }
+    clear_picks(ctx)?
+    show_list(act, "")?
 }
 
 priv fn show_editor(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -196,11 +294,7 @@ priv fn show_editor(act: android.app.Activity, id: i32) needs { ns.android.runti
     area.set_min_lines(12i32)?
     area.set_gravity(48i32)?
     add(ctx, body, area.as_view())?
-    add(ctx, body, label(ctx, "${text.len()} bytes saved", 16.0f32, 0xFF8A3A44u32)?.as_view())?
-    let pin = if p.get_int("s$id", 1i32)? == 2i32 { "[ UNPIN ]" } else { "[ PIN ]" }
-    add(ctx, body, button(act, pin, 4i32, id)?.as_view())?
-    add(ctx, body, button(act, "[ DUPLICATE ]", 8i32, id)?.as_view())?
-    add(ctx, body, button(act, "[ DELETE ]", 5i32, id)?.as_view())?
+    add(ctx, body, label(ctx, "saved when you leave", 16.0f32, 0xFF8A3A44u32)?.as_view())?
     present(act, body)?
 }
 
@@ -328,8 +422,9 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
     let calm = if t > 1.3f32 { 0.15f32 } else { 1.0f32 - t * 0.65f32 }
     let level = top + 38.0f32 * u
     paint.set_color(color(0xFFC41230u32))?
+    paint.set_style(android.graphics.Paint_Style.FILL()?)?
     path.reset()?
-    path.move_to(cx - 20.0f32 * u, top + 76.0f32 * u)?
+    path.move_to(cx - 20.0f32 * u, top + 62.0f32 * u)?
     let n = 0i32
     while n <= 40i32 {
         let f = n.to_f32() / 40.0f32
@@ -337,7 +432,10 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
         path.line_to(cx - 20.0f32 * u + f * 40.0f32 * u, y)?
         n += 1i32
     }
-    path.line_to(cx + 20.0f32 * u, top + 76.0f32 * u)?
+    path.line_to(cx + 20.0f32 * u, top + 62.0f32 * u)?
+    path.quad_to(cx + 20.0f32 * u, top + 75.0f32 * u, cx + 7.0f32 * u, top + 75.0f32 * u)?
+    path.line_to(cx - 7.0f32 * u, top + 75.0f32 * u)?
+    path.quad_to(cx - 20.0f32 * u, top + 75.0f32 * u, cx - 20.0f32 * u, top + 62.0f32 * u)?
     path.close()?
     canvas.draw_path(path, paint)?
     // bubbles
@@ -356,10 +454,22 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
     let l = cx - 23.0f32 * u
     let r = cx + 23.0f32 * u
     let low = top + 78.0f32 * u
-    canvas.draw_line(l, top, r, top, paint)?
-    canvas.draw_line(l, low, r, low, paint)?
-    canvas.draw_line(l, top, l, low, paint)?
-    canvas.draw_line(r, top, r, low, paint)?
+    let e = 17.0f32 * u
+    path.reset()?
+    path.move_to(l + e, top)?
+    path.line_to(r - e, top)?
+    path.quad_to(r, top, r, top + e)?
+    path.line_to(r, low - e)?
+    path.quad_to(r, low, r - e, low)?
+    path.line_to(l + e, low)?
+    path.quad_to(l, low, l, low - e)?
+    path.line_to(l, top + e)?
+    path.quad_to(l, top, l + e, top)?
+    path.close()?
+    paint.set_style(android.graphics.Paint_Style.STROKE()?)?
+    canvas.draw_path(path, paint)?
+    paint.set_style(android.graphics.Paint_Style.FILL_AND_STROKE()?)?
+    paint.set_stroke_width(6.0f32 * u)?
     canvas.draw_line(cx - 7.0f32 * u, top + 9.0f32 * u, cx + 7.0f32 * u, top + 9.0f32 * u, paint)?
     canvas.draw_line(cx, low, cx, low + 7.0f32 * u, paint)?
     // three stretching drops and their splashes
@@ -413,38 +523,78 @@ priv fn splash(act: android.app.Activity) needs { ns.android.runtime.Jni } fails
         path: ns.android.runtime.Jni.new_global_ref(path.as_raw())?,
         start: android.os.SystemClock.uptime_millis()?,
     }.into_java_context(ctx)?
-    view.set_background_color(color(0xFF070203u32))?
+    view.set_background_color(tone(ctx, 0xFF070203u32)?)?
     act.set_content_view(view)?
     let _ = view.post_delayed(Splash { act: act.downgrade()? }.into_java()?, 1500i64)?
 }
 
-// Home screen widget: a scrollable list of notes (needs Android 12+).
+// Home screen widget: one note at a time (needs Android 12+).
+priv fn command(ctx: android.content.Context, action: str, code: i32, flags: i32) -> android.app.PendingIntent needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let i = android.content.Intent.new()?
+    let _ = i.set_class_name(ctx.get_package_name()?, "com.tns.gen.android.appwidget.AppWidgetProvider_NotesWidget")?
+    let _ = i.set_action(action)?
+    android.app.PendingIntent.get_broadcast(ctx, code, i, flags)?
+}
+
+// The next live note after `from`, going up or down and wrapping round.
+priv fn step(ctx: android.content.Context, from: i32, by: i32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let p = prefs(ctx)?
+    let max = p.get_int("next", 1i32)? - 1i32
+    let id = from
+    let n = 0i32
+    while n < max {
+        id += by
+        if id < 1i32 { id = max }
+        if id > max { id = 1i32 }
+        if p.get_int("s$id", 0i32)? > 0i32 { return id }
+        n += 1i32
+    }
+    0i32
+}
+
+priv fn current(ctx: android.content.Context) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let p = prefs(ctx)?
+    let id = p.get_int("w", 0i32)?
+    if id > 0i32 && p.get_int("s$id", 0i32)? > 0i32 { return id }
+    step(ctx, 0i32, -1i32)?
+}
+
 priv fn refresh_widget(ctx: android.content.Context) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     try {
         provide { android.api.Check31 } {
             let pkg = ctx.get_package_name()?
             let res = ctx.get_resources()?
-            let item_layout = res.get_identifier("widget_item", "layout", pkg)?
-            let text_id = res.get_identifier("w_text", "id", pkg)?
-            let items = android.widget.RemoteViews_RemoteCollectionItems_Builder.new()?
             let p = prefs(ctx)?
-            let id = p.get_int("next", 1i32)? - 1i32
-            while id > 0i32 {
-                if p.get_int("s$id", 0i32)? > 0i32 {
-                    let title = p.get_string("t$id", "")?
-                    let body = p.get_string("b$id", "")?
-                    let row = android.widget.RemoteViews.new_string_int(pkg, item_layout)?
-                    row.set_text_view_text(text_id, "$title\n$body")?
-                    let _ = items.add_item(id.to_i64(), row)?
-                }
-                id -= 1i32
-            }
+            let id = current(ctx)?
             let views = android.widget.RemoteViews.new_string_int(pkg, res.get_identifier("widget", "layout", pkg)?)?
-            views.set_remote_adapter_int_remote_collection_items(res.get_identifier("w_list", "id", pkg)?, items.build()?)?
+            let title = if id == 0i32 { "no notes yet" } else { p.get_string("t$id", "")? }
+            views.set_text_view_text(res.get_identifier("w_head", "id", pkg)?, if title.len() == 0 { "untitled" } else { title })?
+            let items = android.widget.RemoteViews_RemoteCollectionItems_Builder.new()?
+            let item = res.get_identifier("widget_item", "layout", pkg)?
+            let text_id = res.get_identifier("w_text", "id", pkg)?
+            let n = 0i32
+            for line in p.get_string("b$id", "")?.split("\n") {
+                let row = android.widget.RemoteViews.new_string_int(pkg, item)?
+                let text = "$line"
+                row.set_text_view_text(text_id, text)?
+                let fill = android.content.Intent.new()?
+                let _ = fill.put_extra("line", text)?
+                row.set_on_click_fill_in_intent(text_id, fill)?
+                let _ = items.add_item(n.to_i64(), row)?
+                n += 1i32
+            }
+            let list = res.get_identifier("w_list", "id", pkg)?
+            views.set_remote_adapter_int_remote_collection_items(list, items.build()?)?
+            views.set_pending_intent_template(list, command(ctx, "blood.LINE", 4i32, 167772160i32)?)?
+            views.set_on_click_pending_intent(res.get_identifier("w_prev", "id", pkg)?, command(ctx, "blood.PREV", 1i32, 201326592i32)?)?
+            views.set_on_click_pending_intent(res.get_identifier("w_next", "id", pkg)?, command(ctx, "blood.NEXT", 2i32, 201326592i32)?)?
+            views.set_on_click_pending_intent(res.get_identifier("w_copy", "id", pkg)?, command(ctx, "blood.COPY", 3i32, 201326592i32)?)?
             let open = ctx.get_package_manager()?.get_launch_intent_for_package(pkg)?
             if open.raw != 0u64 {
-                let tap = android.app.PendingIntent.get_activity(ctx, 0i32, open, 67108864i32)?
-                views.set_on_click_pending_intent(res.get_identifier("w_head", "id", pkg)?, tap)?
+                let _ = open.set_flags(268468224i32)?
+                let _ = open.put_extra_string_int("note", id)?
+                let tap = android.app.PendingIntent.get_activity(ctx, 0i32, open, 201326592i32)?
+                views.set_on_click_pending_intent(res.get_identifier("w_edit", "id", pkg)?, tap)?
             }
             let name = android.content.ComponentName.new_string_string(pkg, "com.tns.gen.android.appwidget.AppWidgetProvider_NotesWidget")?
             android.appwidget.AppWidgetManager.get_instance(ctx)?.update_app_widget(name, views)?
@@ -464,9 +614,59 @@ pub fn NotesWidget.default() -> NotesWidget {
 
 pub fn NotesWidget.on_receive(me: NotesWidget, context: android.content.Context, intent: android.content.Intent) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let _ = me
-    let _ = intent
+    let action = intent.get_action()?
+    let p = prefs(context)?
+    let id = current(context)?
+    if action == "blood.PREV" { put_int(context, "w", step(context, id, 1i32)?)? }
+    if action == "blood.NEXT" { put_int(context, "w", step(context, id, -1i32)?)? }
+    if action == "blood.COPY" {
+        let t = p.get_string("t$id", "")?
+        let b = p.get_string("b$id", "")?
+        copy_text(context, "$t\n$b")?
+    }
+    if action == "blood.LINE" { copy_text(context, intent.get_string_extra("line")?)? }
     refresh_widget(context)?
 }
+
+@java.extend("android.text.TextWatcher")
+@java.override(before_text_changed, on_text_changed, after_text_changed)
+pub struct Live {
+    pub act: ns.android.runtime.WeakRef,
+}
+
+pub fn Live.before_text_changed(me: Live, _s: str, _a: i32, _b: i32, _c: i32) { let _ = me }
+
+pub fn Live.on_text_changed(me: Live, _s: str, _a: i32, _b: i32, _c: i32) { let _ = me }
+
+pub fn Live.after_text_changed(me: Live, _s: android.text.Editable) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        let q = field(act, 100i32)?
+        put_str(act.as_context(), "q", q)?
+        filter(act, q)?
+    }
+}
+
+@java.extend("android.widget.SeekBar.OnSeekBarChangeListener")
+@java.override(on_progress_changed, on_start_tracking_touch, on_stop_tracking_touch)
+pub struct Slide {
+    pub act: ns.android.runtime.WeakRef,
+}
+
+pub fn Slide.on_progress_changed(me: Slide, _bar: android.widget.SeekBar, progress: i32, _user: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        let ctx = act.as_context()
+        put_int(ctx, "fs", progress + 70i32)?
+        if shown(act, 108i32)? {
+            android.widget.TextView.from_raw(act.find_view_by_id(108i32)?.raw).set_text_size(scaled(ctx, 22.0f32)?)?
+        }
+    }
+}
+
+pub fn Slide.on_start_tracking_touch(me: Slide, _bar: android.widget.SeekBar) { let _ = me }
+
+pub fn Slide.on_stop_tracking_touch(me: Slide, _bar: android.widget.SeekBar) { let _ = me }
 
 @java.extend("android.view.View.OnClickListener")
 @java.override(on_click)
@@ -512,6 +712,14 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             trash(ctx)?
             show_list(act, "")?
         }
+        if a == 11i32 || a == 12i32 || a == 8i32 { bulk(act, a)? }
+        if a == 13i32 { show_settings(act)? }
+        if a == 14i32 { show_list(act, "")? }
+        if a == 15i32 {
+            put_int(ctx, "mono", 1i32 - prefs(ctx)?.get_int("mono", 0i32)?)?
+            refresh_widget(ctx)?
+            show_settings(act)?
+        }
         if a == 6i32 { show_list(act, field(act, 100i32)?)? }
         if a == 7i32 {
             let p = prefs(ctx)?
@@ -524,13 +732,6 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             }
             put_int(ctx, "trash", 0i32)?
             show_list(act, "")?
-        }
-        if a == 8i32 {
-            save(act, id)?
-            let copy = create(ctx)?
-            put_str(ctx, "t$copy", field(act, 101i32)?)?
-            put_str(ctx, "b$copy", field(act, 102i32)?)?
-            show_editor(act, copy)?
         }
     }
 }
@@ -549,14 +750,18 @@ pub fn MainActivity.on_create(mut act: MainActivity, this: android.app.Activity,
     MainActivity.super_on_create(this, state)?
     put_int(this.as_context(), "open", 0i32)?
     put_int(this.as_context(), "y", 0i32)?
-    splash(this)?
+    put_str(this.as_context(), "q", "")?
+    let note = this.get_intent()?.get_int_extra("note", 0i32)?
+    if note > 0i32 { show_editor(this, note)? } else { splash(this)? }
 }
 
 pub fn MainActivity.on_back_pressed(mut act: MainActivity, this: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let _ = act
     let ctx = this.as_context()
     let open = prefs(ctx)?.get_int("open", 0i32)?
-    if shown(this, 101i32)? {
+    if shown(this, 107i32)? {
+        show_list(this, "")?
+    } else if shown(this, 101i32)? {
         save(this, open)?
         show_list(this, "")?
     } else if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 {
