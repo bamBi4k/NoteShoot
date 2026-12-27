@@ -4,16 +4,20 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - run: |
           git clone https://github.com/herefishyfish/nativescript-android-blood host
           git -C host checkout 0a2fa64a20a83b5d65a56b7a63456dff9c00d338
+          cp src/app.blood host/examples/hello-blood-activity/src/app.blood
+          mkdir -p host/android-host/app/src/main/assets
+          cp assets/VT323.ttf host/android-host/app/src/main/assets/
           curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
           sh install.sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;27.3.13750724" > /dev/null
-      - run: cd host/android-host && bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity
+      - run: cd host/android-host && bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity -PbloodAppId=dev.blooddroid.notes "-PbloodAppLabel=Blood Notes"
       - uses: actions/upload-artifact@v4
         with:
           name: pure-blood-apk

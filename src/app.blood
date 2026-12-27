@@ -1,0 +1,262 @@
+namespace hello_blood
+
+// Blood Notes: every screen is classic Android Views built from Blood.
+// Each note is three prefs keys: s<id> (0 gone, 1 normal, 2 pinned), t<id>, b<id>.
+
+priv fn color(c: u32) -> i32 { c.to_i32() }
+
+priv fn dp(ctx: android.content.Context, v: f32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    (v * ctx.get_resources()?.get_display_metrics()?.field_density()? + 0.5f32).to_i32()
+}
+
+priv fn read(raw: u64) -> str needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if raw == 0u64 { return "" }
+    let s = ns.android.runtime.Jni.call_obj(ns.android.runtime.UNSLOTTED, ns.android.runtime.UNSLOTTED, "java/lang/Object", raw, "toString", "()Ljava/lang/String;", [])?
+    if s == 0u64 { return "" }
+    defer ns.android.runtime.Jni.delete_local_ref(s)
+    ns.android.runtime.Jni.read_string(s)?
+}
+
+priv fn prefs(ctx: android.content.Context) -> android.content.SharedPreferences needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    ctx.get_shared_preferences("notes", 0i32)?
+}
+
+priv fn put_int(ctx: android.content.Context, key: str, v: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ed = prefs(ctx)?.edit()?
+    let _ = ed.put_int(key, v)?
+    ed.apply()?
+}
+
+priv fn put_str(ctx: android.content.Context, key: str, v: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ed = prefs(ctx)?.edit()?
+    let _ = ed.put_string(key, v)?
+    ed.apply()?
+}
+
+priv fn box_bg(ctx: android.content.Context, fill: u32, line: u32) -> android.graphics.drawable.GradientDrawable needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let d = android.graphics.drawable.GradientDrawable.new()?
+    d.set_color_int(color(fill))?
+    d.set_corner_radius(dp(ctx, 6.0f32)?.to_f32())?
+    d.set_stroke_int_int(dp(ctx, 2.0f32)?, color(line))?
+    d
+}
+
+priv fn pixel_font(ctx: android.content.Context) -> android.graphics.Typeface needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    try { android.graphics.Typeface.create_from_asset(ctx.get_assets()?, "VT323.ttf")? } catch { _ => android.graphics.Typeface.MONOSPACE()? }
+}
+
+priv fn label(ctx: android.content.Context, text: str, size: f32, c: u32) -> android.widget.TextView needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let v = android.widget.TextView.new(ctx)?
+    v.set_text(text)?
+    v.set_text_size(size)?
+    v.set_text_color_int(color(c))?
+    v.set_typeface(pixel_font(ctx)?)?
+    let p = dp(ctx, 4.0f32)?
+    v.set_padding(p, p, p, p)?
+    v
+}
+
+priv fn input(ctx: android.content.Context, hint: str, value: str, size: f32, id: i32) -> android.widget.EditText needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let v = android.widget.EditText.new(ctx)?
+    v.set_id(id)?
+    v.set_hint(hint)?
+    v.set_text(value)?
+    v.set_text_size(size)?
+    v.set_text_color(color(0xFFFFD6DAu32))?
+    v.set_hint_text_color(color(0xFF8A3A44u32))?
+    v.set_typeface(pixel_font(ctx)?)?
+    let p = dp(ctx, 14.0f32)?
+    v.set_padding(p, p, p, p)?
+    v.set_background(box_bg(ctx, 0xFF12060Au32, 0xFF5C0F1Bu32)?.as_drawable())?
+    v
+}
+
+priv fn button(act: android.app.Activity, text: str, action: i32, id: i32) -> android.widget.TextView needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let v = label(ctx, text, 22.0f32, 0xFFFFD6DAu32)?
+    let p = dp(ctx, 12.0f32)?
+    v.set_padding(p, p, p, p)?
+    v.set_background(box_bg(ctx, 0xFF4A0711u32, 0xFFE0122Eu32)?.as_drawable())?
+    v.set_on_click_listener(Tap { act: act.downgrade()?, action, id }.into_java()?)?
+    v
+}
+
+priv fn add(ctx: android.content.Context, parent: android.widget.LinearLayout, child: android.view_.View) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let lp = android.widget.LinearLayout_LayoutParams.new_int_int(android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?)?
+    lp.set_margins(0i32, 0i32, 0i32, dp(ctx, 10.0f32)?)?
+    parent.add_view_view_layout_params(child, lp.as_layout_params())?
+}
+
+priv fn page(ctx: android.content.Context) -> android.widget.LinearLayout needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let v = android.widget.LinearLayout.new(ctx)?
+    v.set_orientation(android.widget.LinearLayout.VERTICAL()?)?
+    let side = dp(ctx, 16.0f32)?
+    v.set_padding(side, dp(ctx, 44.0f32)?, side, dp(ctx, 32.0f32)?)?
+    v
+}
+
+priv fn present(act: android.app.Activity, body: android.widget.LinearLayout) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let scroll = android.widget.ScrollView.new(ctx)?
+    scroll.set_background_color(color(0xFF070203u32))?
+    scroll.set_fill_viewport(true)?
+    scroll.add_view_view_int_int(body.as_view(), android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?)?
+    act.set_content_view(scroll.as_view())?
+}
+
+priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let p = prefs(ctx)?
+    let body = page(ctx)?
+    add(ctx, body, label(ctx, "BLOOD_NOTES", 40.0f32, 0xFFE0122Eu32)?.as_view())?
+    add(ctx, body, input(ctx, "> search", query, 20.0f32, 100i32)?.as_view())?
+    add(ctx, body, button(act, "[ SEARCH ]", 6i32, 0i32)?.as_view())?
+    add(ctx, body, button(act, "[ + NEW NOTE ]", 1i32, 0i32)?.as_view())?
+    if p.get_int("last", 0i32)? > 0i32 {
+        add(ctx, body, button(act, "[ UNDO DELETE ]", 7i32, 0i32)?.as_view())?
+    }
+    let next = p.get_int("next", 1i32)?
+    let q = query.lower()
+    // pinned notes first, newest first
+    let want = 2i32
+    while want > 0i32 {
+        let id = next - 1i32
+        while id > 0i32 {
+            if p.get_int("s$id", 0i32)? == want {
+                let t = p.get_string("t$id", "")?
+                let b = p.get_string("b$id", "")?
+                if t.lower().contains(q) || b.lower().contains(q) {
+                    let mark = if want == 2i32 { "* " } else { "" }
+                    let head = if t.len() == 0 { "untitled" } else { t }
+                    let card = label(ctx, "$mark$head\n$b", 22.0f32, 0xFFFF9AA5u32)?
+                    card.set_max_lines(3i32)?
+                    let pad = dp(ctx, 16.0f32)?
+                    card.set_padding(pad, pad, pad, pad)?
+                    card.set_background(box_bg(ctx, 0xFF17060Au32, if want == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 })?.as_drawable())?
+                    card.set_on_click_listener(Tap { act: act.downgrade()?, action: 2i32, id }.into_java()?)?
+                    add(ctx, body, card.as_view())?
+                }
+            }
+            id -= 1i32
+        }
+        want -= 1i32
+    }
+    present(act, body)?
+}
+
+priv fn show_editor(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let p = prefs(ctx)?
+    let text = p.get_string("b$id", "")?
+    put_int(ctx, "open", id)?
+    let body = page(ctx)?
+    add(ctx, body, button(act, "[ < SAVE ]", 3i32, id)?.as_view())?
+    add(ctx, body, input(ctx, "title", p.get_string("t$id", "")?, 30.0f32, 101i32)?.as_view())?
+    let area = input(ctx, "> type here", text, 22.0f32, 102i32)?
+    area.set_min_lines(12i32)?
+    area.set_gravity(48i32)?
+    add(ctx, body, area.as_view())?
+    add(ctx, body, label(ctx, "${text.len()} bytes saved", 16.0f32, 0xFF8A3A44u32)?.as_view())?
+    let pin = if p.get_int("s$id", 1i32)? == 2i32 { "[ UNPIN ]" } else { "[ PIN ]" }
+    add(ctx, body, button(act, pin, 4i32, id)?.as_view())?
+    add(ctx, body, button(act, "[ DUPLICATE ]", 8i32, id)?.as_view())?
+    add(ctx, body, button(act, "[ DELETE ]", 5i32, id)?.as_view())?
+    present(act, body)?
+}
+
+priv fn field(act: android.app.Activity, id: i32) -> str needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let v = act.find_view_by_id(id)?
+    if v.raw == 0u64 { return "" }
+    read(android.widget.EditText.from_raw(v.raw).get_text()?.raw)?
+}
+
+priv fn save(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let t = field(act, 101i32)?
+    let b = field(act, 102i32)?
+    put_str(ctx, "t$id", t)?
+    put_str(ctx, "b$id", b)?
+    if t.len() == 0 && b.len() == 0 { put_int(ctx, "s$id", 0i32)? }
+}
+
+priv fn create(ctx: android.content.Context) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let id = prefs(ctx)?.get_int("next", 1i32)?
+    put_int(ctx, "next", id + 1i32)?
+    put_int(ctx, "s$id", 1i32)?
+    id
+}
+
+@java.extend("android.view.View.OnClickListener")
+@java.override(on_click)
+pub struct Tap {
+    pub act: ns.android.runtime.WeakRef,
+    pub action: i32,
+    pub id: i32,
+}
+
+pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        let ctx = act.as_context()
+        let a = me.action
+        let id = me.id
+        if a == 1i32 { show_editor(act, create(ctx)?)? }
+        if a == 2i32 { show_editor(act, id)? }
+        if a == 3i32 { save(act, id)?
+            show_list(act, "")? }
+        if a == 4i32 {
+            save(act, id)?
+            let s = prefs(ctx)?.get_int("s$id", 1i32)?
+            put_int(ctx, "s$id", if s == 2i32 { 1i32 } else { 2i32 })?
+            show_editor(act, id)?
+        }
+        if a == 5i32 {
+            save(act, id)?
+            let s = prefs(ctx)?.get_int("s$id", 0i32)?
+            if s > 0i32 {
+                put_int(ctx, "last", id)?
+                put_int(ctx, "lastS", s)?
+                put_int(ctx, "s$id", 0i32)?
+            }
+            show_list(act, "")?
+        }
+        if a == 6i32 { show_list(act, field(act, 100i32)?)? }
+        if a == 7i32 {
+            let p = prefs(ctx)?
+            let last = p.get_int("last", 0i32)?
+            put_int(ctx, "s$last", p.get_int("lastS", 1i32)?)?
+            put_int(ctx, "last", 0i32)?
+            show_list(act, "")?
+        }
+        if a == 8i32 {
+            save(act, id)?
+            let copy = create(ctx)?
+            put_str(ctx, "t$copy", field(act, 101i32)?)?
+            put_str(ctx, "b$copy", field(act, 102i32)?)?
+            show_editor(act, copy)?
+        }
+    }
+}
+
+@java.extend("android.app.Activity")
+@java.override(on_create: "never", on_pause: "never")
+pub struct MainActivity {}
+
+pub fn MainActivity.default() -> MainActivity {
+    MainActivity {}
+}
+
+pub fn MainActivity.on_create(mut act: MainActivity, this: android.app.Activity, state: Option<android.os.Bundle>) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let _ = act
+    let _ = this.request_window_feature(android.view_.Window.FEATURE_NO_TITLE()?)?
+    MainActivity.super_on_create(this, state)?
+    show_list(this, "")?
+}
+
+// Leaving the app saves the open note. The tag keeps track of which one it is.
+pub fn MainActivity.on_pause(mut act: MainActivity, this: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let _ = act
+    MainActivity.super_on_pause(this)?
+    let open = prefs(this.as_context())?.get_int("open", 0i32)?
+    if open > 0i32 && this.find_view_by_id(101i32)?.raw != 0u64 { save(this, open)? }
+}
