@@ -1,0 +1,20 @@
+name: pure-blood
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: |
+          git clone https://github.com/herefishyfish/nativescript-android-blood host
+          git -C host checkout 0a2fa64a20a83b5d65a56b7a63456dff9c00d338
+          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+          sh install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;27.3.13750724" > /dev/null
+      - run: cd host/android-host && ./gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pure-blood-apk
+          path: host/android-host/app/build/outputs/apk/debug/app-debug.apk
