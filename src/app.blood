@@ -300,61 +300,172 @@ pub fn Restore.run(me: Restore) needs { ns.android.runtime.Jni } fails { ns.andr
     }
 }
 
-// Splash: the blood bag tilts while the blood swings the other way to stay level.
+// Splash: liquid sloshing in the bag, drops falling into a growing pool.
+// Parabolic stand-in for sine, period 1.
+priv fn wave(t: f32) -> f32 {
+    let p = t - t.to_i32().to_f32()
+    if p < 0.0f32 { p += 1.0f32 }
+    let x = p * 2.0f32 - 1.0f32
+    4.0f32 * x * (1.0f32 - if x < 0.0f32 { 0.0f32 - x } else { x })
+}
+
+@java.extend("android.view.View")
+@java.override(on_draw: "never")
+pub struct Liquid {
+    pub paint: ns.android.runtime.GlobalRef,
+    pub path: ns.android.runtime.GlobalRef,
+    pub start: i64,
+}
+
+pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.graphics.Canvas) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let paint = android.graphics.Paint.from_raw(me.paint.raw)
+    let path = android.graphics.Path.from_raw(me.path.raw)
+    let t = (android.os.SystemClock.uptime_millis()? - me.start).to_i32().to_f32() / 1000.0f32
+    let u = this.get_width()?.to_f32() / 100.0f32
+    let cx = 50.0f32 * u
+    let top = this.get_height()?.to_f32() / 2.0f32 - 60.0f32 * u
+    // slosh that calms down
+    let calm = if t > 1.3f32 { 0.15f32 } else { 1.0f32 - t * 0.65f32 }
+    let level = top + 38.0f32 * u
+    paint.set_color_int(color(0xFFC41230u32))?
+    path.reset()?
+    path.move_to(cx - 20.0f32 * u, top + 76.0f32 * u)?
+    let n = 0i32
+    while n <= 40i32 {
+        let f = n.to_f32() / 40.0f32
+        let y = level + wave(f * 1.2f32 + t * 1.7f32) * 4.0f32 * u * calm + wave(f * 2.3f32 - t * 2.4f32) * 2.0f32 * u * calm + (f - 0.5f32) * wave(t * 1.3f32) * 22.0f32 * u * calm
+        path.line_to(cx - 20.0f32 * u + f * 40.0f32 * u, y)?
+        n += 1i32
+    }
+    path.line_to(cx + 20.0f32 * u, top + 76.0f32 * u)?
+    path.close()?
+    canvas.draw_path(path, paint)?
+    // bubbles
+    paint.set_color_int(color(0xFFFF5A6Eu32))?
+    let b = 0i32
+    while b < 4i32 {
+        let p = t * 0.8f32 + b.to_f32() * 0.27f32
+        let f = p - p.to_i32().to_f32()
+        canvas.draw_circle(cx + (b.to_f32() * 9.0f32 - 14.0f32) * u, top + 74.0f32 * u - f * 30.0f32 * u, (1.0f32 + f) * u, paint)?
+        b += 1i32
+    }
+    // bag outline with round caps, then the neck
+    paint.set_color_int(color(0xFFFCE9ECu32))?
+    paint.set_stroke_width(6.0f32 * u)?
+    paint.set_stroke_cap(android.graphics.Paint_Cap.ROUND()?)?
+    let l = cx - 23.0f32 * u
+    let r = cx + 23.0f32 * u
+    let low = top + 78.0f32 * u
+    canvas.draw_line(l, top, r, top, paint)?
+    canvas.draw_line(l, low, r, low, paint)?
+    canvas.draw_line(l, top, l, low, paint)?
+    canvas.draw_line(r, top, r, low, paint)?
+    canvas.draw_line(cx - 7.0f32 * u, top + 9.0f32 * u, cx + 7.0f32 * u, top + 9.0f32 * u, paint)?
+    canvas.draw_line(cx, low, cx, low + 7.0f32 * u, paint)?
+    // three stretching drops and their splashes
+    paint.set_color_int(color(0xFFE0122Eu32))?
+    let from = low + 12.0f32 * u
+    let floor = low + 48.0f32 * u
+    let d = 0i32
+    while d < 3i32 {
+        let age = t - 0.1f32 - d.to_f32() * 0.32f32
+        if age > 0.0f32 && age < 0.45f32 {
+            let f = age / 0.45f32
+            let y = from + (floor - from) * f * f
+            canvas.draw_circle(cx, y, 4.0f32 * u, paint)?
+            canvas.draw_circle(cx, y - 5.0f32 * u * f, 2.5f32 * u, paint)?
+            canvas.draw_circle(cx, y - 9.0f32 * u * f, 1.2f32 * u, paint)?
+        }
+        let hit = age - 0.45f32
+        if hit > 0.0f32 {
+            canvas.draw_line(cx - (4.0f32 + d.to_f32() * 4.0f32) * u, floor + 2.0f32 * u, cx + (4.0f32 + d.to_f32() * 4.0f32) * u, floor + 2.0f32 * u, paint)?
+            if hit < 0.3f32 {
+                let k = 0i32
+                while k < 6i32 {
+                    let side = k.to_f32() - 2.5f32
+                    canvas.draw_circle(cx + side * hit * 30.0f32 * u, floor - hit * 55.0f32 * u + hit * hit * 190.0f32 * u, 1.3f32 * u, paint)?
+                    k += 1i32
+                }
+            }
+        }
+        d += 1i32
+    }
+    if t < 1.5f32 { this.post_invalidate_on_animation()? }
+}
+
 @java.extend("java.lang.Runnable")
 @java.override(run)
 pub struct Splash {
     pub act: ns.android.runtime.WeakRef,
-    pub step: i32,
 }
 
 pub fn Splash.run(me: Splash) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    if me.act.upgrade()? is .Some(raw) {
-        let act = android.app.Activity.from_raw(raw)
-        if !shown(act, 105i32)? { return }
-        if me.step >= 5i32 {
-            show_list(act, "")?
-        } else {
-            let bag = act.find_view_by_id(105i32)?
-            let blood = act.find_view_by_id(106i32)?
-            let tilt = if me.step == 0i32 { -24.0f32 } else if me.step == 1i32 { 18.0f32 } else if me.step == 2i32 { -10.0f32 } else if me.step == 3i32 { 5.0f32 } else { 0.0f32 }
-            let a = bag.animate()?
-            let _ = a.rotation(tilt)?
-            let _ = a.set_duration(340i64)?
-            a.start()?
-            let b = blood.animate()?
-            let _ = b.rotation(0.0f32 - tilt * 1.35f32)?
-            let _ = b.set_duration(400i64)?
-            b.start()?
-            let _ = bag.post_delayed(Splash { act: act.downgrade()?, step: me.step + 1i32 }.into_java()?, 340i64)?
-        }
-    }
+    if me.act.upgrade()? is .Some(raw) { show_list(android.app.Activity.from_raw(raw), "")? }
 }
 
 priv fn splash(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
-    let root = android.widget.FrameLayout.new(ctx)?
-    root.set_background_color(color(0xFF070203u32))?
-    let bag = android.widget.FrameLayout.new(ctx)?
-    bag.set_id(105i32)?
-    let shell = box_bg(ctx, 0xFFFCE9ECu32, 0xFF5C0F1Bu32)?
-    shell.set_corner_radius(dp(ctx, 36.0f32)?.to_f32())?
-    shell.set_stroke_int_int(dp(ctx, 10.0f32)?, color(0xFF3A0A12u32))?
-    bag.set_background(shell.as_drawable())?
-    bag.set_clip_to_outline(true)?
-    let blood = android.view_.View.new(ctx)?
-    blood.set_id(106i32)?
-    blood.set_background_color(color(0xFFC41230u32))?
-    let size = dp(ctx, 420.0f32)?
-    blood.set_pivot_x(size.to_f32() / 2.0f32)?
-    blood.set_pivot_y(0.0f32)?
-    blood.set_translation_y(dp(ctx, 125.0f32)?.to_f32())?
-    let inner = android.widget.FrameLayout_LayoutParams.new_int_int_int(size, size, 49i32)?
-    bag.add_view_view_layout_params(blood, inner.as_layout_params())?
-    let mid = android.widget.FrameLayout_LayoutParams.new_int_int_int(dp(ctx, 150.0f32)?, dp(ctx, 260.0f32)?, 17i32)?
-    root.add_view_view_layout_params(bag.as_view(), mid.as_layout_params())?
-    act.set_content_view(root.as_view())?
-    let _ = root.post_delayed(Splash { act: act.downgrade()?, step: 0i32 }.into_java()?, 200i64)?
+    let paint = android.graphics.Paint.new()?
+    paint.set_anti_alias(true)?
+    let path = android.graphics.Path.new()?
+    let view = Liquid {
+        paint: ns.android.runtime.Jni.new_global_ref(paint.as_raw())?,
+        path: ns.android.runtime.Jni.new_global_ref(path.as_raw())?,
+        start: android.os.SystemClock.uptime_millis()?,
+    }.into_java_context(ctx)?
+    view.set_background_color(color(0xFF070203u32))?
+    act.set_content_view(view)?
+    let _ = view.post_delayed(Splash { act: act.downgrade()? }.into_java()?, 1500i64)?
+}
+
+// Home screen widget: a scrollable list of notes (needs Android 12+).
+priv fn refresh_widget(ctx: android.content.Context) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    try {
+        provide { android.api.Check31 } {
+            let pkg = ctx.get_package_name()?
+            let res = ctx.get_resources()?
+            let item_layout = res.get_identifier("widget_item", "layout", pkg)?
+            let text_id = res.get_identifier("w_text", "id", pkg)?
+            let items = android.widget.RemoteViews_RemoteCollectionItems_Builder.new()?
+            let p = prefs(ctx)?
+            let id = p.get_int("next", 1i32)? - 1i32
+            while id > 0i32 {
+                if p.get_int("s$id", 0i32)? > 0i32 {
+                    let title = p.get_string("t$id", "")?
+                    let body = p.get_string("b$id", "")?
+                    let row = android.widget.RemoteViews.new_string_int(pkg, item_layout)?
+                    row.set_text_view_text(text_id, "$title\n$body")?
+                    let _ = items.add_item(id.to_i64(), row)?
+                }
+                id -= 1i32
+            }
+            let views = android.widget.RemoteViews.new_string_int(pkg, res.get_identifier("widget", "layout", pkg)?)?
+            views.set_remote_adapter_int_remote_collection_items(res.get_identifier("w_list", "id", pkg)?, items.build()?)?
+            let open = ctx.get_package_manager()?.get_launch_intent_for_package(pkg)?
+            if open.raw != 0u64 {
+                let tap = android.app.PendingIntent.get_activity_context_int_intent_int(ctx, 0i32, open, 67108864i32)?
+                views.set_on_click_pending_intent(res.get_identifier("w_head", "id", pkg)?, tap)?
+            }
+            let name = android.content.ComponentName.new_string_string(pkg, "com.tns.gen.android.appwidget.AppWidgetProvider_NotesWidget")?
+            android.appwidget.AppWidgetManager.get_instance(ctx)?.update_app_widget_component_name_remote_views(name, views)?
+        }
+    } catch {
+        _ => {}
+    }
+}
+
+@java.extend("android.appwidget.AppWidgetProvider")
+@java.override(on_receive)
+pub struct NotesWidget {}
+
+pub fn NotesWidget.default() -> NotesWidget {
+    NotesWidget {}
+}
+
+pub fn NotesWidget.on_receive(me: NotesWidget, context: android.content.Context, intent: android.content.Intent) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let _ = me
+    let _ = intent
+    refresh_widget(context)?
 }
 
 @java.extend("android.view.View.OnClickListener")
@@ -461,4 +572,5 @@ pub fn MainActivity.on_pause(mut act: MainActivity, this: android.app.Activity) 
     MainActivity.super_on_pause(this)?
     let open = prefs(this.as_context())?.get_int("open", 0i32)?
     if open > 0i32 && shown(this, 101i32)? { save(this, open)? }
+    refresh_widget(this.as_context())?
 }
