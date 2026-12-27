@@ -98,7 +98,7 @@ priv fn page(ctx: android.content.Context) -> android.widget.LinearLayout needs 
 priv fn present(act: android.app.Activity, body: android.widget.LinearLayout) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
     let scroll = android.widget.ScrollView.new(ctx)?
-    scroll.set_background_color(color(0xFF070203u32))?
+    scroll.set_background_resource(ctx.get_resources()?.get_identifier("grain", "drawable", ctx.get_package_name()?)?)?
     scroll.set_fill_viewport(true)?
     scroll.add_view_view_int_int(body.as_view(), android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?)?
     act.set_content_view(scroll.as_view())?
@@ -112,7 +112,12 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     add(ctx, body, input(ctx, "> search", query, 20.0f32, 100i32)?.as_view())?
     add(ctx, body, button(act, "[ SEARCH ]", 6i32, 0i32)?.as_view())?
     add(ctx, body, button(act, "[ + NEW NOTE ]", 1i32, 0i32)?.as_view())?
-    if p.get_int("last", 0i32)? > 0i32 {
+    let picked = p.get_int("nsel", 0i32)?
+    if picked > 0i32 {
+        add(ctx, body, button(act, "[ DELETE $picked SELECTED ]", 9i32, 0i32)?.as_view())?
+        add(ctx, body, button(act, "[ CANCEL ]", 10i32, 0i32)?.as_view())?
+    }
+    if p.get_int("trash", 0i32)? > 0i32 {
         add(ctx, body, button(act, "[ UNDO DELETE ]", 7i32, 0i32)?.as_view())?
     }
     let next = p.get_int("next", 1i32)?
@@ -126,14 +131,16 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
                 let t = p.get_string("t$id", "")?
                 let b = p.get_string("b$id", "")?
                 if t.lower().contains(q) || b.lower().contains(q) {
-                    let mark = if want == 2i32 { "* " } else { "" }
+                    let on = p.get_int("x$id", 0i32)? == 1i32
+                    let mark = if on { "[X] " } else if want == 2i32 { "* " } else { "" }
                     let head = if t.len() == 0 { "untitled" } else { t }
                     let card = label(ctx, "$mark$head\n$b", 22.0f32, 0xFFFF9AA5u32)?
                     card.set_max_lines(3i32)?
                     let pad = dp(ctx, 16.0f32)?
                     card.set_padding(pad, pad, pad, pad)?
-                    card.set_background(box_bg(ctx, 0xFF17060Au32, if want == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 })?.as_drawable())?
+                    card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, if want == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 })?.as_drawable())?
                     card.set_on_click_listener(Tap { act: act.downgrade()?, action: 2i32, id }.into_java()?)?
+                    card.set_on_long_click_listener(Hold { act: act.downgrade()?, id }.into_java()?)?
                     add(ctx, body, card.as_view())?
                 }
             }
@@ -174,6 +181,8 @@ priv fn save(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni 
     let ctx = act.as_context()
     let t = field(act, 101i32)?
     let b = field(act, 102i32)?
+    let p = prefs(ctx)?
+    if p.get_string("t$id", "")? != t || p.get_string("b$id", "")? != b { touch(ctx, id)? }
     put_str(ctx, "t$id", t)?
     put_str(ctx, "b$id", b)?
     if t.len() == 0 && b.len() == 0 { put_int(ctx, "s$id", 0i32)? }
@@ -184,6 +193,88 @@ priv fn create(ctx: android.content.Context) -> i32 needs { ns.android.runtime.J
     put_int(ctx, "next", id + 1i32)?
     put_int(ctx, "s$id", 1i32)?
     id
+}
+
+// Change time per note, so a later sync can tell which copy is newer.
+priv fn touch(ctx: android.content.Context, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ed = prefs(ctx)?.edit()?
+    let _ = ed.put_long("m$id", java.lang.System.current_time_millis()?)?
+    ed.apply()?
+}
+
+priv fn toggle(ctx: android.content.Context, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let p = prefs(ctx)?
+    let on = p.get_int("x$id", 0i32)? == 1i32
+    put_int(ctx, "x$id", if on { 0i32 } else { 1i32 })?
+    put_int(ctx, "nsel", p.get_int("nsel", 0i32)? + if on { -1i32 } else { 1i32 })?
+}
+
+priv fn clear_picks(ctx: android.content.Context) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let k = prefs(ctx)?.get_int("next", 1i32)? - 1i32
+    while k > 0i32 {
+        put_int(ctx, "x$k", 0i32)?
+        k -= 1i32
+    }
+    put_int(ctx, "nsel", 0i32)?
+}
+
+// A negative status is "in the trash": only the latest delete can be undone.
+priv fn trash(ctx: android.content.Context) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let p = prefs(ctx)?
+    let k = p.get_int("next", 1i32)? - 1i32
+    while k > 0i32 {
+        let st = p.get_int("s$k", 0i32)?
+        if p.get_int("x$k", 0i32)? == 1i32 && st > 0i32 {
+            put_int(ctx, "s$k", 0i32 - st)?
+            touch(ctx, k)?
+        } else if st < 0i32 { put_int(ctx, "s$k", 0i32)? }
+        k -= 1i32
+    }
+    put_int(ctx, "trash", 1i32)?
+    clear_picks(ctx)?
+}
+
+@java.extend("android.view.View.OnLongClickListener")
+@java.override(on_long_click)
+pub struct Hold {
+    pub act: ns.android.runtime.WeakRef,
+    pub id: i32,
+}
+
+pub fn Hold.on_long_click(me: Hold, _view: android.view_.View) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        toggle(act.as_context(), me.id)?
+        show_list(act, "")?
+    }
+    true
+}
+
+// Splash: a drop falls and spreads, then the list appears.
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Splash {
+    pub act: ns.android.runtime.WeakRef,
+}
+
+pub fn Splash.run(me: Splash) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) { show_list(android.app.Activity.from_raw(raw), "")? }
+}
+
+priv fn splash(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let drop = label(ctx, "\u{1FA78}", 72.0f32, 0xFFE0122Eu32)?
+    drop.set_gravity(17i32)?
+    drop.set_background_color(color(0xFF070203u32))?
+    drop.set_translation_y(0.0f32 - dp(ctx, 260.0f32)?.to_f32())?
+    act.set_content_view(drop.as_view())?
+    let fall = drop.animate()?
+    let _ = fall.translation_y(0.0f32)?
+    let _ = fall.scale_x(1.8f32)?
+    let _ = fall.scale_y(1.8f32)?
+    let _ = fall.set_duration(800i64)?
+    fall.start()?
+    let _ = drop.post_delayed(Splash { act: act.downgrade()? }.into_java()?, 1100i64)?
 }
 
 @java.extend("android.view.View.OnClickListener")
@@ -201,7 +292,20 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
         let a = me.action
         let id = me.id
         if a == 1i32 { show_editor(act, create(ctx)?)? }
-        if a == 2i32 { show_editor(act, id)? }
+        if a == 2i32 {
+            if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 {
+                toggle(ctx, id)?
+                show_list(act, "")?
+            } else { show_editor(act, id)? }
+        }
+        if a == 9i32 {
+            trash(ctx)?
+            show_list(act, "")?
+        }
+        if a == 10i32 {
+            clear_picks(ctx)?
+            show_list(act, "")?
+        }
         if a == 3i32 { save(act, id)?
             show_list(act, "")? }
         if a == 4i32 {
@@ -212,20 +316,22 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
         }
         if a == 5i32 {
             save(act, id)?
-            let s = prefs(ctx)?.get_int("s$id", 0i32)?
-            if s > 0i32 {
-                put_int(ctx, "last", id)?
-                put_int(ctx, "lastS", s)?
-                put_int(ctx, "s$id", 0i32)?
-            }
+            clear_picks(ctx)?
+            toggle(ctx, id)?
+            trash(ctx)?
             show_list(act, "")?
         }
         if a == 6i32 { show_list(act, field(act, 100i32)?)? }
         if a == 7i32 {
             let p = prefs(ctx)?
-            let last = p.get_int("last", 0i32)?
-            put_int(ctx, "s$last", p.get_int("lastS", 1i32)?)?
-            put_int(ctx, "last", 0i32)?
+            let k = p.get_int("next", 1i32)? - 1i32
+            while k > 0i32 {
+                let st = p.get_int("s$k", 0i32)?
+                if st < 0i32 { put_int(ctx, "s$k", 0i32 - st)?
+                    touch(ctx, k)? }
+                k -= 1i32
+            }
+            put_int(ctx, "trash", 0i32)?
             show_list(act, "")?
         }
         if a == 8i32 {
@@ -239,7 +345,7 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
 }
 
 @java.extend("android.app.Activity")
-@java.override(on_create: "never", on_pause: "never")
+@java.override(on_create: "never", on_pause: "never", on_back_pressed: "never")
 pub struct MainActivity {}
 
 pub fn MainActivity.default() -> MainActivity {
@@ -250,7 +356,21 @@ pub fn MainActivity.on_create(mut act: MainActivity, this: android.app.Activity,
     let _ = act
     let _ = this.request_window_feature(android.view_.Window.FEATURE_NO_TITLE()?)?
     MainActivity.super_on_create(this, state)?
-    show_list(this, "")?
+    put_int(this.as_context(), "open", 0i32)?
+    splash(this)?
+}
+
+pub fn MainActivity.on_back_pressed(mut act: MainActivity, this: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let _ = act
+    let ctx = this.as_context()
+    let open = prefs(ctx)?.get_int("open", 0i32)?
+    if this.find_view_by_id(101i32)?.raw != 0u64 {
+        save(this, open)?
+        show_list(this, "")?
+    } else if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 {
+        clear_picks(ctx)?
+        show_list(this, "")?
+    } else { this.finish()? }
 }
 
 // Leaving the app saves the open note. The tag keeps track of which one it is.

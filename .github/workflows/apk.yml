@@ -13,6 +13,9 @@ jobs:
           cp src/app.blood host/examples/hello-blood-activity/src/app.blood
           mkdir -p host/android-host/app/src/main/assets
           cp assets/VT323.ttf host/android-host/app/src/main/assets/
+          cp -r res/. host/android-host/app/src/main/res/ 2>/dev/null || (mkdir -p host/android-host/app/src/main/res && cp -r res/. host/android-host/app/src/main/res/)
+          sed -i "s|@drawable/ic_blood_launcher|@drawable/app_icon|g" host/android-host/app/src/main/AndroidManifest.xml
+          mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
           curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
           sh install.sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
