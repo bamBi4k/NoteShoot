@@ -327,7 +327,7 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
     // slosh that calms down
     let calm = if t > 1.3f32 { 0.15f32 } else { 1.0f32 - t * 0.65f32 }
     let level = top + 38.0f32 * u
-    paint.set_color_int(color(0xFFC41230u32))?
+    paint.set_color(color(0xFFC41230u32))?
     path.reset()?
     path.move_to(cx - 20.0f32 * u, top + 76.0f32 * u)?
     let n = 0i32
@@ -341,7 +341,7 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
     path.close()?
     canvas.draw_path(path, paint)?
     // bubbles
-    paint.set_color_int(color(0xFFFF5A6Eu32))?
+    paint.set_color(color(0xFFFF5A6Eu32))?
     let b = 0i32
     while b < 4i32 {
         let p = t * 0.8f32 + b.to_f32() * 0.27f32
@@ -350,7 +350,7 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
         b += 1i32
     }
     // bag outline with round caps, then the neck
-    paint.set_color_int(color(0xFFFCE9ECu32))?
+    paint.set_color(color(0xFFFCE9ECu32))?
     paint.set_stroke_width(6.0f32 * u)?
     paint.set_stroke_cap(android.graphics.Paint_Cap.ROUND()?)?
     let l = cx - 23.0f32 * u
@@ -363,7 +363,7 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
     canvas.draw_line(cx - 7.0f32 * u, top + 9.0f32 * u, cx + 7.0f32 * u, top + 9.0f32 * u, paint)?
     canvas.draw_line(cx, low, cx, low + 7.0f32 * u, paint)?
     // three stretching drops and their splashes
-    paint.set_color_int(color(0xFFE0122Eu32))?
+    paint.set_color(color(0xFFE0122Eu32))?
     let from = low + 12.0f32 * u
     let floor = low + 48.0f32 * u
     let d = 0i32
@@ -443,11 +443,11 @@ priv fn refresh_widget(ctx: android.content.Context) needs { ns.android.runtime.
             views.set_remote_adapter_int_remote_collection_items(res.get_identifier("w_list", "id", pkg)?, items.build()?)?
             let open = ctx.get_package_manager()?.get_launch_intent_for_package(pkg)?
             if open.raw != 0u64 {
-                let tap = android.app.PendingIntent.get_activity_context_int_intent_int(ctx, 0i32, open, 67108864i32)?
+                let tap = android.app.PendingIntent.get_activity(ctx, 0i32, open, 67108864i32)?
                 views.set_on_click_pending_intent(res.get_identifier("w_head", "id", pkg)?, tap)?
             }
             let name = android.content.ComponentName.new_string_string(pkg, "com.tns.gen.android.appwidget.AppWidgetProvider_NotesWidget")?
-            android.appwidget.AppWidgetManager.get_instance(ctx)?.update_app_widget_component_name_remote_views(name, views)?
+            android.appwidget.AppWidgetManager.get_instance(ctx)?.update_app_widget(name, views)?
         }
     } catch {
         _ => {}
