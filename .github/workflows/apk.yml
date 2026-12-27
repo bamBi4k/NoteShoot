@@ -13,7 +13,7 @@ jobs:
           sh install.sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;27.3.13750724" > /dev/null
-      - run: cd host/android-host && ./gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity
+      - run: cd host/android-host && bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity
       - uses: actions/upload-artifact@v4
         with:
           name: pure-blood-apk
