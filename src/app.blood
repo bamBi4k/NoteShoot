@@ -101,7 +101,40 @@ priv fn present(act: android.app.Activity, body: android.widget.LinearLayout) ne
     scroll.set_background_resource(ctx.get_resources()?.get_identifier("grain", "drawable", ctx.get_package_name()?)?)?
     scroll.set_fill_viewport(true)?
     scroll.add_view_view_int_int(body.as_view(), android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?)?
+    scroll.set_id(99i32)?
     act.set_content_view(scroll.as_view())?
+}
+
+priv fn remember(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let v = act.find_view_by_id(99i32)?
+    if v.raw != 0u64 && act.find_view_by_id(100i32)?.raw != 0u64 {
+        put_int(act.as_context(), "y", android.widget.ScrollView.from_raw(v.raw).get_scroll_y()?)?
+    }
+}
+
+// The delete bar floats over the list, so showing it never moves the cards.
+priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let bar = page(ctx)?
+    bar.set_padding(dp(ctx, 16.0f32)?, dp(ctx, 8.0f32)?, dp(ctx, 16.0f32)?, dp(ctx, 24.0f32)?)?
+    bar.set_background_color(color(0xF2160507u32))?
+    bar.set_id(103i32)?
+    add(ctx, bar, button(act, "[ DELETE SELECTED ]", 9i32, 0i32)?.as_view())?
+    add(ctx, bar, button(act, "[ CANCEL ]", 10i32, 0i32)?.as_view())?
+    bar.set_visibility(if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })?
+    let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?, 80i32)?
+    act.add_content_view(bar.as_view(), lp.as_layout_params())?
+}
+
+priv fn pick(act: android.app.Activity, card: android.view_.View, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    toggle(ctx, id)?
+    let p = prefs(ctx)?
+    let on = p.get_int("x$id", 0i32)? == 1i32
+    let line = if on || p.get_int("s$id", 1i32)? == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 }
+    card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, line)?.as_drawable())?
+    let bar = act.find_view_by_id(103i32)?
+    if bar.raw != 0u64 { bar.set_visibility(if p.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })? }
 }
 
 priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -112,11 +145,6 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     add(ctx, body, input(ctx, "> search", query, 20.0f32, 100i32)?.as_view())?
     add(ctx, body, button(act, "[ SEARCH ]", 6i32, 0i32)?.as_view())?
     add(ctx, body, button(act, "[ + NEW NOTE ]", 1i32, 0i32)?.as_view())?
-    let picked = p.get_int("nsel", 0i32)?
-    if picked > 0i32 {
-        add(ctx, body, button(act, "[ DELETE $picked SELECTED ]", 9i32, 0i32)?.as_view())?
-        add(ctx, body, button(act, "[ CANCEL ]", 10i32, 0i32)?.as_view())?
-    }
     if p.get_int("trash", 0i32)? > 0i32 {
         add(ctx, body, button(act, "[ UNDO DELETE ]", 7i32, 0i32)?.as_view())?
     }
@@ -132,7 +160,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
                 let b = p.get_string("b$id", "")?
                 if t.lower().contains(q) || b.lower().contains(q) {
                     let on = p.get_int("x$id", 0i32)? == 1i32
-                    let mark = if on { "[X] " } else if want == 2i32 { "* " } else { "" }
+                    let mark = if want == 2i32 { "* " } else { "" }
                     let head = if t.len() == 0 { "untitled" } else { t }
                     let card = label(ctx, "$mark$head\n$b", 22.0f32, 0xFFFF9AA5u32)?
                     card.set_max_lines(3i32)?
@@ -148,7 +176,11 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
         }
         want -= 1i32
     }
+    add(ctx, body, label(ctx, "\n\n\n\n", 22.0f32, 0u32)?.as_view())?
     present(act, body)?
+    dock(act)?
+    let v = act.find_view_by_id(99i32)?
+    let _ = v.post(Restore { act: act.downgrade()?, y: p.get_int("y", 0i32)? }.into_java()?)?
 }
 
 priv fn show_editor(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -244,37 +276,79 @@ pub struct Hold {
 pub fn Hold.on_long_click(me: Hold, _view: android.view_.View) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     if me.act.upgrade()? is .Some(raw) {
         let act = android.app.Activity.from_raw(raw)
-        toggle(act.as_context(), me.id)?
-        show_list(act, "")?
+        pick(act, _view, me.id)?
     }
     true
 }
 
-// Splash: a drop falls and spreads, then the list appears.
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Restore {
+    pub act: ns.android.runtime.WeakRef,
+    pub y: i32,
+}
+
+pub fn Restore.run(me: Restore) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let v = android.app.Activity.from_raw(raw).find_view_by_id(99i32)?
+        if v.raw != 0u64 { android.widget.ScrollView.from_raw(v.raw).set_scroll_y(me.y)? }
+    }
+}
+
+// Splash: the blood bag tilts while the blood swings the other way to stay level.
 @java.extend("java.lang.Runnable")
 @java.override(run)
 pub struct Splash {
     pub act: ns.android.runtime.WeakRef,
+    pub step: i32,
 }
 
 pub fn Splash.run(me: Splash) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    if me.act.upgrade()? is .Some(raw) { show_list(android.app.Activity.from_raw(raw), "")? }
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        let bag = act.find_view_by_id(105i32)?
+        let blood = act.find_view_by_id(106i32)?
+        if me.step >= 5i32 || bag.raw == 0u64 {
+            show_list(act, "")?
+        } else {
+            let tilt = if me.step == 0i32 { -24.0f32 } else if me.step == 1i32 { 18.0f32 } else if me.step == 2i32 { -10.0f32 } else if me.step == 3i32 { 5.0f32 } else { 0.0f32 }
+            let a = bag.animate()?
+            let _ = a.rotation(tilt)?
+            let _ = a.set_duration(340i64)?
+            a.start()?
+            let b = blood.animate()?
+            let _ = b.rotation(0.0f32 - tilt * 1.35f32)?
+            let _ = b.set_duration(400i64)?
+            b.start()?
+            let _ = bag.post_delayed(Splash { act: act.downgrade()?, step: me.step + 1i32 }.into_java()?, 340i64)?
+        }
+    }
 }
 
 priv fn splash(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
-    let drop = label(ctx, "\u{1FA78}", 72.0f32, 0xFFE0122Eu32)?
-    drop.set_gravity(17i32)?
-    drop.set_background_color(color(0xFF070203u32))?
-    drop.set_translation_y(0.0f32 - dp(ctx, 260.0f32)?.to_f32())?
-    act.set_content_view(drop.as_view())?
-    let fall = drop.animate()?
-    let _ = fall.translation_y(0.0f32)?
-    let _ = fall.scale_x(1.8f32)?
-    let _ = fall.scale_y(1.8f32)?
-    let _ = fall.set_duration(800i64)?
-    fall.start()?
-    let _ = drop.post_delayed(Splash { act: act.downgrade()? }.into_java()?, 1100i64)?
+    let root = android.widget.FrameLayout.new(ctx)?
+    root.set_background_color(color(0xFF070203u32))?
+    let bag = android.widget.FrameLayout.new(ctx)?
+    bag.set_id(105i32)?
+    let shell = box_bg(ctx, 0xFFFCE9ECu32, 0xFF5C0F1Bu32)?
+    shell.set_corner_radius(dp(ctx, 36.0f32)?.to_f32())?
+    shell.set_stroke_int_int(dp(ctx, 10.0f32)?, color(0xFF3A0A12u32))?
+    bag.set_background(shell.as_drawable())?
+    bag.set_clip_to_outline(true)?
+    let blood = android.view_.View.new(ctx)?
+    blood.set_id(106i32)?
+    blood.set_background_color(color(0xFFC41230u32))?
+    let size = dp(ctx, 420.0f32)?
+    blood.set_pivot_x(size.to_f32() / 2.0f32)?
+    blood.set_pivot_y(0.0f32)?
+    blood.set_translation_y(dp(ctx, 125.0f32)?.to_f32())?
+    let inner = android.widget.FrameLayout_LayoutParams.new_int_int_int(size, size, 49i32)?
+    bag.add_view_view_layout_params(blood, inner.as_layout_params())?
+    let mid = android.widget.FrameLayout_LayoutParams.new_int_int_int(dp(ctx, 150.0f32)?, dp(ctx, 260.0f32)?, 17i32)?
+    root.add_view_view_layout_params(bag.as_view(), mid.as_layout_params())?
+    act.set_content_view(root.as_view())?
+    let _ = root.post_delayed(Splash { act: act.downgrade()?, step: 0i32 }.into_java()?, 200i64)?
 }
 
 @java.extend("android.view.View.OnClickListener")
@@ -291,11 +365,11 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
         let ctx = act.as_context()
         let a = me.action
         let id = me.id
+        remember(act)?
         if a == 1i32 { show_editor(act, create(ctx)?)? }
         if a == 2i32 {
             if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 {
-                toggle(ctx, id)?
-                show_list(act, "")?
+                pick(act, _view, id)?
             } else { show_editor(act, id)? }
         }
         if a == 9i32 {
@@ -357,6 +431,7 @@ pub fn MainActivity.on_create(mut act: MainActivity, this: android.app.Activity,
     let _ = this.request_window_feature(android.view_.Window.FEATURE_NO_TITLE()?)?
     MainActivity.super_on_create(this, state)?
     put_int(this.as_context(), "open", 0i32)?
+    put_int(this.as_context(), "y", 0i32)?
     splash(this)?
 }
 
@@ -368,6 +443,7 @@ pub fn MainActivity.on_back_pressed(mut act: MainActivity, this: android.app.Act
         save(this, open)?
         show_list(this, "")?
     } else if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 {
+        remember(this)?
         clear_picks(ctx)?
         show_list(this, "")?
     } else { this.finish()? }
