@@ -51,8 +51,8 @@ priv fn put_str(ctx: android.content.Context, key: str, v: str) needs { ns.andro
 priv fn box_bg(ctx: android.content.Context, fill: u32, line: u32) -> android.graphics.drawable.GradientDrawable needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let d = android.graphics.drawable.GradientDrawable.new()?
     d.set_color_int(tone(ctx, fill)?)?
-    d.set_corner_radius(dp(ctx, 6.0f32)?.to_f32())?
-    d.set_stroke_int_int(dp(ctx, 2.0f32)?, tone(ctx, line)?)?
+    d.set_corner_radius(dp(ctx, 18.0f32)?.to_f32())?
+    d.set_stroke_int_int(dp(ctx, 1.0f32)?, tone(ctx, line)?)?
     d
 }
 
@@ -88,7 +88,8 @@ priv fn input(ctx: android.content.Context, hint: str, value: str, size: f32, id
 
 priv fn button(act: android.app.Activity, text: str, action: i32, id: i32) -> android.widget.TextView needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
-    let v = label(ctx, text, 22.0f32, 0xFFFFD6DAu32)?
+    let v = label(ctx, text, 19.0f32, 0xFFFFD6DAu32)?
+    v.set_gravity(17i32)?
     let p = dp(ctx, 12.0f32)?
     v.set_padding(p, p, p, p)?
     v.set_background(box_bg(ctx, 0xFF4A0711u32, 0xFFE0122Eu32)?.as_drawable())?
@@ -108,6 +109,17 @@ priv fn page(ctx: android.content.Context) -> android.widget.LinearLayout needs 
     let side = dp(ctx, 16.0f32)?
     v.set_padding(side, dp(ctx, 44.0f32)?, side, dp(ctx, 32.0f32)?)?
     v
+}
+
+priv fn rise(ctx: android.content.Context, v: android.view_.View, delay: i64) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    v.set_alpha(0.0f32)?
+    v.set_translation_y(dp(ctx, 36.0f32)?.to_f32())?
+    let a = v.animate()?
+    let _ = a.alpha(1.0f32)?
+    let _ = a.translation_y(0.0f32)?
+    let _ = a.set_duration(320i64)?
+    let _ = a.set_start_delay(delay)?
+    a.start()?
 }
 
 priv fn present(act: android.app.Activity, body: android.widget.LinearLayout) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -150,6 +162,7 @@ priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails {
     bar.set_visibility(if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })?
     let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?, 80i32)?
     act.add_content_view(bar.as_view(), lp.as_layout_params())?
+    if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { rise(ctx, bar.as_view(), 0i64)? }
 }
 
 priv fn pick(act: android.app.Activity, card: android.view_.View, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -173,15 +186,17 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let search = input(ctx, "> search", q0, 20.0f32, 100i32)?
     search.add_text_changed_listener(Live { act: act.downgrade()? }.into_java()?)?
     add(ctx, body, search.as_view())?
-    add(ctx, body, button(act, "[ + NEW NOTE ]", 1i32, 0i32)?.as_view())?
-    add(ctx, body, button(act, "[ SETTINGS ]", 13i32, 0i32)?.as_view())?
+    add(ctx, body, button(act, "+ NEW NOTE", 1i32, 0i32)?.as_view())?
+    add(ctx, body, button(act, "SETTINGS", 13i32, 0i32)?.as_view())?
+    if hosting(ctx)? { add(ctx, body, button(act, "⟳ SYNC NOW", 17i32, 0i32)?.as_view())? }
     if p.get_int("trash", 0i32)? > 0i32 {
-        add(ctx, body, button(act, "[ UNDO DELETE ]", 7i32, 0i32)?.as_view())?
+        add(ctx, body, button(act, "UNDO DELETE", 7i32, 0i32)?.as_view())?
     }
     let next = p.get_int("next", 1i32)?
     let _ = query
     // pinned notes first, newest first
     let want = 2i32
+    let order = 0i64
     while want > 0i32 {
         let id = next - 1i32
         while id > 0i32 {
@@ -201,6 +216,8 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
                     card.set_on_click_listener(Tap { act: act.downgrade()?, action: 2i32, id }.into_java()?)?
                     card.set_on_long_click_listener(Hold { act: act.downgrade()?, id }.into_java()?)?
                     add(ctx, body, card.as_view())?
+                    if order < 8i64 { rise(ctx, card.as_view(), order * 45i64)? }
+                    order += 1i64
                 }
             }
             id -= 1i32
@@ -233,7 +250,7 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     let p = prefs(ctx)?
     let body = page(ctx)?
     body.set_id(107i32)?
-    add(ctx, body, button(act, "[ < BACK ]", 14i32, 0i32)?.as_view())?
+    add(ctx, body, button(act, "< BACK", 14i32, 0i32)?.as_view())?
     add(ctx, body, label(ctx, "FONT SIZE", 26.0f32, 0xFFE0122Eu32)?.as_view())?
     let sample = label(ctx, "The quick brown fox. 🩸", 22.0f32, 0xFFFFD6DAu32)?
     sample.set_id(108i32)?
@@ -244,6 +261,15 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     bar.set_on_seek_bar_change_listener(Slide { act: act.downgrade()? }.into_java()?)?
     add(ctx, body, bar.as_view())?
     add(ctx, body, button(act, if p.get_int("mono", 0i32)? == 1i32 { "THEME: MONO BLOOD" } else { "THEME: CLASSIC RED" }, 15i32, 0i32)?.as_view())?
+    add(ctx, body, label(ctx, "WI-FI HOSTING", 26.0f32, 0xFFE0122Eu32)?.as_view())?
+    if hosting(ctx)? {
+        let ip = p.get_string("ip", "")?
+        let pin = p.get_string("pin", "")?
+        add(ctx, body, label(ctx, "Open http://$ip:8080\nPIN $pin\nSame Wi-Fi only. Not encrypted.", 20.0f32, 0xFFFFD6DAu32)?.as_view())?
+        add(ctx, body, button(act, "STOP HOSTING", 16i32, 0i32)?.as_view())?
+    } else {
+        add(ctx, body, button(act, "START HOSTING", 16i32, 0i32)?.as_view())?
+    }
     present(act, body)?
 }
 
@@ -288,12 +314,13 @@ priv fn show_editor(act: android.app.Activity, id: i32) needs { ns.android.runti
     let text = p.get_string("b$id", "")?
     put_int(ctx, "open", id)?
     let body = page(ctx)?
-    add(ctx, body, button(act, "[ < SAVE ]", 3i32, id)?.as_view())?
+    add(ctx, body, button(act, "< SAVE", 3i32, id)?.as_view())?
     add(ctx, body, input(ctx, "title", p.get_string("t$id", "")?, 30.0f32, 101i32)?.as_view())?
     let area = input(ctx, "> type here", text, 22.0f32, 102i32)?
     area.set_min_lines(12i32)?
     area.set_gravity(48i32)?
     add(ctx, body, area.as_view())?
+    rise(ctx, area.as_view(), 60i64)?
     add(ctx, body, label(ctx, "saved when you leave", 16.0f32, 0xFF8A3A44u32)?.as_view())?
     present(act, body)?
 }
@@ -628,6 +655,157 @@ pub fn NotesWidget.on_receive(me: NotesWidget, context: android.content.Context,
     refresh_widget(context)?
 }
 
+// ---- Wi-Fi hosting: a tiny web server inside the app ----
+priv fn hosting(ctx: android.content.Context) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    prefs(ctx)?.get_int("host", 0i32)? == android.os.Process.my_pid()?
+}
+
+priv fn stop_host(ctx: android.content.Context) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    put_int(ctx, "host", 0i32)?
+    put_int(ctx, "gen", prefs(ctx)?.get_int("gen", 0i32)? + 1i32)?
+}
+
+priv fn start_host(ctx: android.content.Context) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let gen = prefs(ctx)?.get_int("gen", 0i32)? + 1i32
+    let pin = java.security.SecureRandom.new()?.next_int_int(900000i32)? + 100000i32
+    put_int(ctx, "gen", gen)?
+    put_int(ctx, "host", android.os.Process.my_pid()?)?
+    put_str(ctx, "pin", "$pin")?
+    let job = Server { ctx: ns.android.runtime.Jni.new_global_ref(ctx.as_raw())?, gen }.into_java()?
+    java.lang.Thread.new_runnable(job)?.start()?
+}
+
+priv fn esc(t: str) -> str {
+    t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}
+
+priv fn form(pin: str, id: str, title: str, body: str, button: str) -> str {
+    "<form><input type=hidden name=pin value=\"$pin\"><input type=hidden name=id value=\"$id\"><input name=t placeholder=Title value=\"$title\"><textarea name=b rows=6 placeholder=Note>\n$body</textarea><button>$button</button></form>"
+}
+
+priv fn site(ctx: android.content.Context, pin: str) -> str needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let p = prefs(ctx)?
+    let fresh = form(pin, "new", "", "", "Add note")
+    let out = "<h1>BLOOD_NOTES</h1><a href=\"/?pin=$pin\">&#8635; Sync now</a>$fresh"
+    let id = p.get_int("next", 1i32)? - 1i32
+    while id > 0i32 {
+        if p.get_int("s$id", 0i32)? > 0i32 {
+            let card = form(pin, "$id", esc(p.get_string("t$id", "")?), esc(p.get_string("b$id", "")?), "Save")
+            out = "$out$card"
+        }
+        id -= 1i32
+    }
+    out
+}
+
+priv fn serve(ctx: android.content.Context, client: java.net.Socket) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    client.set_so_timeout(3000i32)?
+    let reader = java.io.BufferedReader.new(java.io.InputStreamReader.new_input_stream_string(client.get_input_stream()?, "UTF-8")?.as_reader())?
+    let request = reader.read_line()?
+    let target = ""
+    let part = 0i32
+    for word in request.split(" ") {
+        if part == 1i32 { target = "$word" }
+        part += 1i32
+    }
+    let pin = ""
+    let id = ""
+    let title = ""
+    let body = ""
+    let query = false
+    for half in target.split("?") {
+        if query {
+            for pair in half.split("&") {
+                let key = ""
+                let value = ""
+                let n = 0i32
+                for piece in pair.split("=") {
+                    if n == 0i32 { key = "$piece" } else { value = java.net.URLDecoder.decode_string_string("$piece", "UTF-8")? }
+                    n += 1i32
+                }
+                if key == "pin" { pin = "$value" }
+                if key == "id" { id = "$value" }
+                if key == "t" { title = "$value" }
+                if key == "b" { body = value.replace("\r\n", "\n") }
+            }
+        }
+        query = true
+    }
+    let p = prefs(ctx)?
+    let real = p.get_string("pin", "")?
+    let status = "200 OK"
+    let page = ""
+    if pin != real {
+        // one guess per second
+        if pin != "" { java.lang.Thread.sleep(1000i64)? }
+        page = "<h1>BLOOD_NOTES</h1><form><input name=pin inputmode=numeric placeholder=PIN><button>Unlock</button></form>"
+    } else if id != "" {
+        let slot = 0i32
+        let k = p.get_int("next", 1i32)? - 1i32
+        while k > 0i32 {
+            if "$k" == id && p.get_int("s$k", 0i32)? > 0i32 { slot = k }
+            k -= 1i32
+        }
+        if id == "new" && (title != "" || body != "") { slot = create(ctx)? }
+        if slot > 0i32 {
+            put_str(ctx, "t$slot", title)?
+            put_str(ctx, "b$slot", body)?
+            touch(ctx, slot)?
+            refresh_widget(ctx)?
+        }
+        status = "303 See Other\r\nLocation: /?pin=$real"
+    } else {
+        page = site(ctx, real)?
+    }
+    let style = "<meta charset=utf-8><meta name=viewport content='width=device-width'><style>body{background:#0b0405;color:#ffd6da;font:15px monospace;max-width:640px;margin:auto;padding:16px}h1,a{color:#e0122e}form{background:#17060a;border:1px solid #5c0f1b;border-radius:16px;padding:12px;margin:12px 0}input,textarea{box-sizing:border-box;width:100%;background:#0b0405;color:inherit;border:1px solid #5c0f1b;border-radius:10px;padding:8px;margin-bottom:8px;font:inherit}button{background:#e0122e;color:#fff;border:0;border-radius:10px;padding:8px 18px}</style>"
+    let writer = java.io.OutputStreamWriter.new_output_stream_string(client.get_output_stream()?, "UTF-8")?
+    writer.write("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n$style$page")?
+    writer.flush()?
+}
+
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Server {
+    pub ctx: ns.android.runtime.GlobalRef,
+    pub gen: i32,
+}
+
+pub fn Server.run(me: Server) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = android.content.Context.from_raw(me.ctx.raw)
+    try {
+        let probe = java.net.DatagramSocket.new()?
+        probe.connect_inet_address_int(java.net.InetAddress.get_by_name("8.8.8.8")?, 53i32)?
+        put_str(ctx, "ip", probe.get_local_address()?.get_host_address()?)?
+        probe.close()?
+        let server = java.net.ServerSocket.new_int(8080i32)?
+        server.set_so_timeout(700i32)?
+        while prefs(ctx)?.get_int("gen", 0i32)? == me.gen {
+            // accept times out so that Stop is noticed
+            try {
+                let client = server.accept()?
+                try { serve(ctx, client)? } catch { _ => {} }
+                client.close()?
+            } catch { _ => {} }
+        }
+        server.close()?
+    } catch {
+        _ => { put_int(ctx, "host", 0i32)? }
+    }
+}
+
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Redraw {
+    pub act: ns.android.runtime.WeakRef,
+}
+
+pub fn Redraw.run(me: Redraw) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        if shown(act, 107i32)? { show_settings(act)? }
+    }
+}
+
 @java.extend("android.text.TextWatcher")
 @java.override(before_text_changed, on_text_changed, after_text_changed)
 pub struct Live {
@@ -719,6 +897,16 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             put_int(ctx, "mono", 1i32 - prefs(ctx)?.get_int("mono", 0i32)?)?
             refresh_widget(ctx)?
             show_settings(act)?
+        }
+        if a == 16i32 {
+            if hosting(ctx)? { stop_host(ctx)? } else { start_host(ctx)? }
+            // the server thread needs a moment to find the address
+            let _ = _view.post_delayed(Redraw { act: act.downgrade()? }.into_java()?, 500i64)?
+        }
+        if a == 17i32 {
+            refresh_widget(ctx)?
+            show_list(act, "")?
+            android.widget.Toast.make_text(ctx, "Synced", 0i32)?.show()?
         }
         if a == 6i32 { show_list(act, field(act, 100i32)?)? }
         if a == 7i32 {
