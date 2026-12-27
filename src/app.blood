@@ -106,8 +106,8 @@ priv fn present(act: android.app.Activity, body: android.widget.LinearLayout) ne
 }
 
 priv fn remember(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    let v = act.find_view_by_id(99i32)?
-    if v.raw != 0u64 && act.find_view_by_id(100i32)?.raw != 0u64 {
+    if shown(act, 99i32)? && shown(act, 100i32)? {
+        let v = act.find_view_by_id(99i32)?
         put_int(act.as_context(), "y", android.widget.ScrollView.from_raw(v.raw).get_scroll_y()?)?
     }
 }
@@ -133,8 +133,9 @@ priv fn pick(act: android.app.Activity, card: android.view_.View, id: i32) needs
     let on = p.get_int("x$id", 0i32)? == 1i32
     let line = if on || p.get_int("s$id", 1i32)? == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 }
     card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, line)?.as_drawable())?
-    let bar = act.find_view_by_id(103i32)?
-    if bar.raw != 0u64 { bar.set_visibility(if p.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })? }
+    if shown(act, 103i32)? {
+        act.find_view_by_id(103i32)?.set_visibility(if p.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })?
+    }
 }
 
 priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -203,9 +204,13 @@ priv fn show_editor(act: android.app.Activity, id: i32) needs { ns.android.runti
     present(act, body)?
 }
 
+priv fn shown(act: android.app.Activity, id: i32) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    try { act.find_view_by_id(id)?.raw != 0u64 } catch { _ => false }
+}
+
 priv fn field(act: android.app.Activity, id: i32) -> str needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if !shown(act, id)? { return "" }
     let v = act.find_view_by_id(id)?
-    if v.raw == 0u64 { return "" }
     read(android.widget.EditText.from_raw(v.raw).get_text()?.raw)?
 }
 
@@ -290,8 +295,8 @@ pub struct Restore {
 
 pub fn Restore.run(me: Restore) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     if me.act.upgrade()? is .Some(raw) {
-        let v = android.app.Activity.from_raw(raw).find_view_by_id(99i32)?
-        if v.raw != 0u64 { android.widget.ScrollView.from_raw(v.raw).set_scroll_y(me.y)? }
+        let act = android.app.Activity.from_raw(raw)
+        if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).set_scroll_y(me.y)? }
     }
 }
 
@@ -306,11 +311,12 @@ pub struct Splash {
 pub fn Splash.run(me: Splash) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     if me.act.upgrade()? is .Some(raw) {
         let act = android.app.Activity.from_raw(raw)
-        let bag = act.find_view_by_id(105i32)?
-        let blood = act.find_view_by_id(106i32)?
-        if me.step >= 5i32 || bag.raw == 0u64 {
+        if !shown(act, 105i32)? { return }
+        if me.step >= 5i32 {
             show_list(act, "")?
         } else {
+            let bag = act.find_view_by_id(105i32)?
+            let blood = act.find_view_by_id(106i32)?
             let tilt = if me.step == 0i32 { -24.0f32 } else if me.step == 1i32 { 18.0f32 } else if me.step == 2i32 { -10.0f32 } else if me.step == 3i32 { 5.0f32 } else { 0.0f32 }
             let a = bag.animate()?
             let _ = a.rotation(tilt)?
@@ -439,7 +445,7 @@ pub fn MainActivity.on_back_pressed(mut act: MainActivity, this: android.app.Act
     let _ = act
     let ctx = this.as_context()
     let open = prefs(ctx)?.get_int("open", 0i32)?
-    if this.find_view_by_id(101i32)?.raw != 0u64 {
+    if shown(this, 101i32)? {
         save(this, open)?
         show_list(this, "")?
     } else if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 {
@@ -454,5 +460,5 @@ pub fn MainActivity.on_pause(mut act: MainActivity, this: android.app.Activity) 
     let _ = act
     MainActivity.super_on_pause(this)?
     let open = prefs(this.as_context())?.get_int("open", 0i32)?
-    if open > 0i32 && this.find_view_by_id(101i32)?.raw != 0u64 { save(this, open)? }
+    if open > 0i32 && shown(this, 101i32)? { save(this, open)? }
 }
