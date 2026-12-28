@@ -5,15 +5,26 @@ namespace hello_blood
 
 priv fn color(c: u32) -> i32 { c.to_i32() }
 
-// Mono theme: everything turns grey except the red accent.
+priv fn theme(ctx: android.content.Context) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } { prefs(ctx)?.get_int("theme", 0i32)? }
+
+priv fn pick3(t: i32, a: u32, b: u32, c: u32) -> u32 { if t == 1i32 { a } else if t == 2i32 { b } else { c } }
+
+// Call sites name Arterial colors; other themes swap them here.
 priv fn tone(ctx: android.content.Context, c: u32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    if prefs(ctx)?.get_int("mono", 0i32)? == 0i32 || c % 16777216u32 == 0xE0122Eu32 { return color(c) }
-    let g = (c / 256u32) % 256u32
-    let b = c % 256u32
-    let v = if g > b { g } else { b }
-    let r = (c / 65536u32) % 256u32 / 5u32
-    let y = if v > r { v } else { r }
-    color((c / 16777216u32) * 16777216u32 + y * 65793u32)
+    let t = theme(ctx)?
+    if t == 0i32 { return color(c) }
+    if c == 0xFF070203u32 { return color(pick3(t, 0xFF12020Fu32, 0xFF0A0A0Au32, 0xFFEFE6D8u32)) }
+    if c == 0xFF12060Au32 { return color(pick3(t, 0xFF210720u32, 0xFF141414u32, 0xFFFBF5EAu32)) }
+    if c == 0xFF5C0F1Bu32 { return color(pick3(t, 0xFF6B1650u32, 0xFF4A4A4Au32, 0xFF7A1F25u32)) }
+    if c == 0xFF4A0711u32 { return color(pick3(t, 0xFF4F0D3Au32, 0xFF242424u32, 0xFFE3D3BEu32)) }
+    if c == 0xFFE0122Eu32 { return color(pick3(t, 0xFFFF2E63u32, 0xFFE0122Eu32, 0xFFB3001Bu32)) }
+    if c == 0xFFFFD6DAu32 { return color(pick3(t, 0xFFFFE3F1u32, 0xFFEDEDEDu32, 0xFF23080Bu32)) }
+    if c == 0xFFFF9AA5u32 { return color(pick3(t, 0xFFFF8FC1u32, 0xFFB0B0B0u32, 0xFF4D1419u32)) }
+    if c == 0xFF8A3A44u32 { return color(pick3(t, 0xFF9A4F7Cu32, 0xFF6E6E6Eu32, 0xFF8C6A62u32)) }
+    if c == 0xD017060Au32 { return color(pick3(t, 0xD0230822u32, 0xD0161616u32, 0xE6FBF5EAu32)) }
+    if c == 0xF07A0A1Cu32 { return color(pick3(t, 0xF07A1050u32, 0xF0404040u32, 0xF0F1B9B9u32)) }
+    if c == 0xF5160507u32 { return color(pick3(t, 0xF51D061Au32, 0xF5121212u32, 0xF5E6D9C6u32)) }
+    color(c)
 }
 
 priv fn scaled(ctx: android.content.Context, size: f32) -> f32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -48,12 +59,16 @@ priv fn put_str(ctx: android.content.Context, key: str, v: str) needs { ns.andro
     ed.apply()?
 }
 
-priv fn box_bg(ctx: android.content.Context, fill: u32, line: u32) -> android.graphics.drawable.GradientDrawable needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    let d = android.graphics.drawable.GradientDrawable.new()?
-    d.set_color_int(tone(ctx, fill)?)?
-    d.set_corner_radius(dp(ctx, 18.0f32)?.to_f32())?
-    d.set_stroke_int_int(dp(ctx, 1.0f32)?, tone(ctx, line)?)?
-    d
+priv fn art(ctx: android.content.Context, name: str) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    ctx.get_resources()?.get_identifier(name, "drawable", ctx.get_package_name()?)?
+}
+
+priv fn box_bg(ctx: android.content.Context, fill: u32, line: u32) -> android.graphics.drawable.Drawable needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let kind = if fill == 0xF07A0A1Cu32 { "sel" } else if fill == 0xD017060Au32 {
+        if line == 0xFFE0122Eu32 { "pin" } else { "card" }
+    } else if fill == 0xFF4A0711u32 { "key" } else { "input" }
+    let t = theme(ctx)?
+    ctx.get_drawable(art(ctx, "px${t}_$kind")?)?
 }
 
 priv fn pixel_font(ctx: android.content.Context) -> android.graphics.Typeface needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -82,7 +97,7 @@ priv fn input(ctx: android.content.Context, hint: str, value: str, size: f32, id
     v.set_typeface(pixel_font(ctx)?)?
     let p = dp(ctx, 14.0f32)?
     v.set_padding(p, p, p, p)?
-    v.set_background(box_bg(ctx, 0xFF12060Au32, 0xFF5C0F1Bu32)?.as_drawable())?
+    v.set_background(box_bg(ctx, 0xFF12060Au32, 0xFF5C0F1Bu32)?)?
     v
 }
 
@@ -92,7 +107,7 @@ priv fn button(act: android.app.Activity, text: str, action: i32, id: i32) -> an
     v.set_gravity(17i32)?
     let p = dp(ctx, 12.0f32)?
     v.set_padding(p, p, p, p)?
-    v.set_background(box_bg(ctx, 0xFF4A0711u32, 0xFFE0122Eu32)?.as_drawable())?
+    v.set_background(box_bg(ctx, 0xFF4A0711u32, 0xFFE0122Eu32)?)?
     v.set_on_click_listener(Tap { act: act.downgrade()?, action, id }.into_java()?)?
     v
 }
@@ -114,7 +129,9 @@ priv fn page(ctx: android.content.Context) -> android.widget.LinearLayout needs 
 priv fn rise(ctx: android.content.Context, v: android.view_.View, delay: i64) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     v.set_alpha(0.0f32)?
     v.set_translation_y(dp(ctx, 36.0f32)?.to_f32())?
+    v.set_translation_x(dp(ctx, -28.0f32)?.to_f32())?
     let a = v.animate()?
+    let _ = a.translation_x(0.0f32)?
     let _ = a.alpha(1.0f32)?
     let _ = a.translation_y(0.0f32)?
     let _ = a.set_duration(320i64)?
@@ -125,7 +142,8 @@ priv fn rise(ctx: android.content.Context, v: android.view_.View, delay: i64) ne
 priv fn present(act: android.app.Activity, body: android.widget.LinearLayout) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
     let scroll = android.widget.ScrollView.new(ctx)?
-    scroll.set_background_resource(ctx.get_resources()?.get_identifier("grain", "drawable", ctx.get_package_name()?)?)?
+    let t = theme(ctx)?
+    scroll.set_background_resource(art(ctx, "bg$t")?)?
     scroll.set_fill_viewport(true)?
     scroll.add_view_view_int_int(body.as_view(), android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?)?
     scroll.set_id(99i32)?
@@ -171,7 +189,7 @@ priv fn pick(act: android.app.Activity, card: android.view_.View, id: i32) needs
     let p = prefs(ctx)?
     let on = p.get_int("x$id", 0i32)? == 1i32
     let line = if on || p.get_int("s$id", 1i32)? == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 }
-    card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, line)?.as_drawable())?
+    card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, line)?)?
     if shown(act, 103i32)? {
         act.find_view_by_id(103i32)?.set_visibility(if p.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })?
     }
@@ -181,7 +199,13 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let ctx = act.as_context()
     let p = prefs(ctx)?
     let body = page(ctx)?
-    add(ctx, body, label(ctx, "BLOOD_NOTES", 40.0f32, 0xFFE0122Eu32)?.as_view())?
+    let head = label(ctx, "> BLOOD_NOTES█", 40.0f32, 0xFFE0122Eu32)?
+    head.set_padding(0i32, dp(ctx, 14.0f32)?, 0i32, 0i32)?
+    add(ctx, body, head.as_view())?
+    let _ = head.post_delayed(Blink { view: head.downgrade()?, on: false }.into_java()?, 500i64)?
+    let count = live_count(ctx)?
+    let net = if hosting(ctx)? { "ONLINE" } else { "LOCAL" }
+    add(ctx, body, label(ctx, "root@phone:~# ls  [$count files] [$net]", 17.0f32, 0xFF8A3A44u32)?.as_view())?
     let q0 = p.get_string("q", "")?
     let search = input(ctx, "> search", q0, 20.0f32, 100i32)?
     search.add_text_changed_listener(Live { act: act.downgrade()? }.into_java()?)?
@@ -205,14 +229,15 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
                 let b = p.get_string("b$id", "")?
                 if true {
                     let on = p.get_int("x$id", 0i32)? == 1i32
-                    let mark = if want == 2i32 { "* " } else { "" }
+                    let mark = if want == 2i32 { "── PINNED" } else { "" }
                     let head = if t.len() == 0 { "untitled" } else { t }
-                    let card = label(ctx, "$mark$head\n$b", 22.0f32, 0xFFFF9AA5u32)?
-                    card.set_max_lines(3i32)?
+                    let card = label(ctx, "▓▓ note_$id.txt $mark\n$head\n$b", 22.0f32, 0xFFFF9AA5u32)?
+                    card.set_max_lines(4i32)?
+                    card.set_line_spacing(0.0f32, 1.1f32)?
                     card.set_id(1000i32 + id)?
                     let pad = dp(ctx, 16.0f32)?
                     card.set_padding(pad, pad, pad, pad)?
-                    card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, if want == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 })?.as_drawable())?
+                    card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, if want == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 })?)?
                     card.set_on_click_listener(Tap { act: act.downgrade()?, action: 2i32, id }.into_java()?)?
                     card.set_on_long_click_listener(Hold { act: act.downgrade()?, id }.into_java()?)?
                     add(ctx, body, card.as_view())?
@@ -251,7 +276,7 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     let body = page(ctx)?
     body.set_id(107i32)?
     add(ctx, body, button(act, "< BACK", 14i32, 0i32)?.as_view())?
-    add(ctx, body, label(ctx, "FONT SIZE", 26.0f32, 0xFFE0122Eu32)?.as_view())?
+    add(ctx, body, label(ctx, "┌─[ FONT SIZE ]──────┐", 26.0f32, 0xFFE0122Eu32)?.as_view())?
     let sample = label(ctx, "The quick brown fox. 🩸", 22.0f32, 0xFFFFD6DAu32)?
     sample.set_id(108i32)?
     add(ctx, body, sample.as_view())?
@@ -260,8 +285,11 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     bar.set_progress(p.get_int("fs", 100i32)? - 70i32)?
     bar.set_on_seek_bar_change_listener(Slide { act: act.downgrade()? }.into_java()?)?
     add(ctx, body, bar.as_view())?
-    add(ctx, body, button(act, if p.get_int("mono", 0i32)? == 1i32 { "THEME: MONO BLOOD" } else { "THEME: CLASSIC RED" }, 15i32, 0i32)?.as_view())?
-    add(ctx, body, label(ctx, "WI-FI HOSTING", 26.0f32, 0xFFE0122Eu32)?.as_view())?
+    add(ctx, body, label(ctx, "┌─[ BLOOD TYPE ]─────┐", 26.0f32, 0xFFE0122Eu32)?.as_view())?
+    let t = theme(ctx)?
+    pair(act, body, if t == 0i32 { "▶ ARTERIAL" } else { "ARTERIAL" }, 20i32, if t == 1i32 { "▶ CLOT" } else { "CLOT" }, 21i32)?
+    pair(act, body, if t == 2i32 { "▶ MONO" } else { "MONO" }, 22i32, if t == 3i32 { "▶ BONE" } else { "BONE" }, 23i32)?
+    add(ctx, body, label(ctx, "┌─[ WI-FI HOSTING ]──┐", 26.0f32, 0xFFE0122Eu32)?.as_view())?
     if hosting(ctx)? {
         let ip = p.get_string("ip", "")?
         let pin = p.get_string("pin", "")?
@@ -594,6 +622,13 @@ priv fn refresh_widget(ctx: android.content.Context) needs { ns.android.runtime.
             let p = prefs(ctx)?
             let id = current(ctx)?
             let views = android.widget.RemoteViews.new_string_int(pkg, res.get_identifier("widget", "layout", pkg)?)?
+            let t = theme(ctx)?
+            views.set_int(res.get_identifier("w_root", "id", pkg)?, "setBackgroundResource", art(ctx, "widget_bg$t")?)?
+            for key in ["w_prev", "w_next", "w_copy", "w_edit", "w_head"] {
+                let v = res.get_identifier("$key", "id", pkg)?
+                views.set_int(v, "setBackgroundResource", art(ctx, "px${t}_key")?)?
+                views.set_text_color(v, tone(ctx, 0xFFFFD6DAu32)?)?
+            }
             let title = if id == 0i32 { "no notes yet" } else { p.get_string("t$id", "")? }
             views.set_text_view_text(res.get_identifier("w_head", "id", pkg)?, if title.len() == 0 { "untitled" } else { title })?
             let items = android.widget.RemoteViews_RemoteCollectionItems_Builder.new()?
@@ -604,6 +639,7 @@ priv fn refresh_widget(ctx: android.content.Context) needs { ns.android.runtime.
                 let row = android.widget.RemoteViews.new_string_int(pkg, item)?
                 let text = "$line"
                 row.set_text_view_text(text_id, text)?
+                row.set_text_color(text_id, tone(ctx, 0xFFFFD6DAu32)?)?
                 let fill = android.content.Intent.new()?
                 let _ = fill.put_extra("line", text)?
                 row.set_on_click_fill_in_intent(text_id, fill)?
@@ -757,7 +793,7 @@ priv fn serve(ctx: android.content.Context, client: java.net.Socket) needs { ns.
     } else {
         page = site(ctx, real)?
     }
-    let style = "<meta charset=utf-8><meta name=viewport content='width=device-width'><style>body{background:#0b0405;color:#ffd6da;font:15px monospace;max-width:640px;margin:auto;padding:16px}h1,a{color:#e0122e}form{background:#17060a;border:1px solid #5c0f1b;border-radius:16px;padding:12px;margin:12px 0}input,textarea{box-sizing:border-box;width:100%;background:#0b0405;color:inherit;border:1px solid #5c0f1b;border-radius:10px;padding:8px;margin-bottom:8px;font:inherit}button{background:#e0122e;color:#fff;border:0;border-radius:10px;padding:8px 18px}</style>"
+    let style = "<meta charset=utf-8><meta name=viewport content='width=device-width'><style>body{background:#0b0405;color:#ffd6da;font:15px monospace;max-width:640px;margin:auto;padding:16px}h1,a{color:#e0122e}form{background:#17060a;border:1px solid #5c0f1b;box-shadow:6px 6px 0 #5c0f1b;padding:12px;margin:12px 0}input,textarea{box-sizing:border-box;width:100%;background:#0b0405;color:inherit;border:1px solid #5c0f1b;border-radius:0;padding:8px;margin-bottom:8px;font:inherit}button{background:#e0122e;color:#fff;border:0;border-radius:0;padding:8px 18px}</style>"
     let writer = java.io.OutputStreamWriter.new_output_stream_string(client.get_output_stream()?, "UTF-8")?
     writer.write("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n$style$page")?
     writer.flush()?
@@ -803,6 +839,35 @@ pub fn Redraw.run(me: Redraw) needs { ns.android.runtime.Jni } fails { ns.androi
     if me.act.upgrade()? is .Some(raw) {
         let act = android.app.Activity.from_raw(raw)
         if shown(act, 107i32)? { show_settings(act)? }
+    }
+}
+
+priv fn live_count(ctx: android.content.Context) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let p = prefs(ctx)?
+    let id = p.get_int("next", 1i32)? - 1i32
+    let n = 0i32
+    while id > 0i32 {
+        if p.get_int("s$id", 0i32)? > 0i32 { n += 1i32 }
+        id -= 1i32
+    }
+    n
+}
+
+// Blinking terminal cursor; stops once the header leaves the screen.
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Blink {
+    pub view: ns.android.runtime.WeakRef,
+    pub on: bool,
+}
+
+pub fn Blink.run(me: Blink) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.view.upgrade()? is .Some(raw) {
+        let v = android.widget.TextView.from_raw(raw)
+        if v.is_attached_to_window()? {
+            v.set_text(if me.on { "> BLOOD_NOTES█" } else { "> BLOOD_NOTES " })?
+            let _ = v.post_delayed(Blink { view: v.downgrade()?, on: !me.on }.into_java()?, 500i64)?
+        }
     }
 }
 
@@ -907,6 +972,11 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             refresh_widget(ctx)?
             show_list(act, "")?
             android.widget.Toast.make_text(ctx, "Synced", 0i32)?.show()?
+        }
+        if a >= 20i32 && a <= 23i32 {
+            put_int(ctx, "theme", a - 20i32)?
+            refresh_widget(ctx)?
+            show_settings(act)?
         }
         if a == 6i32 { show_list(act, field(act, 100i32)?)? }
         if a == 7i32 {
