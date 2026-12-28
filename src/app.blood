@@ -13,16 +13,27 @@ priv fn pick3(t: i32, a: u32, b: u32, c: u32) -> u32 { if t == 1i32 { a } else i
 priv fn tone(ctx: android.content.Context, c: u32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let t = theme(ctx)?
     if t == 0i32 || t == 4i32 { return color(c) }
+    if c == 0xFF070203u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF0E0A0Cu32 } else if t == 6i32 { 0xFF05060Au32 } else { 0xFFFAF7F2u32 }) } }
     if c == 0xFF070203u32 { return color(pick3(t, 0xFF12020Fu32, 0xFF0A0A0Au32, 0xFFEFE6D8u32)) }
+    if c == 0xFF12060Au32 { if t > 4i32 { return color(if t == 5i32 { 0xFF171114u32 } else if t == 6i32 { 0xFF0E1018u32 } else { 0xFFFFFFFFu32 }) } }
     if c == 0xFF12060Au32 { return color(pick3(t, 0xFF210720u32, 0xFF141414u32, 0xFFFBF5EAu32)) }
+    if c == 0xFF5C0F1Bu32 { if t > 4i32 { return color(if t == 5i32 { 0xFF3A2A31u32 } else if t == 6i32 { 0xFF2A2F45u32 } else { 0xFFD9CFC3u32 }) } }
     if c == 0xFF5C0F1Bu32 { return color(pick3(t, 0xFF6B1650u32, 0xFF4A4A4Au32, 0xFF7A1F25u32)) }
+    if c == 0xFF4A0711u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF2A1C22u32 } else if t == 6i32 { 0xFF1A1E30u32 } else { 0xFFF0E7DCu32 }) } }
     if c == 0xFF4A0711u32 { return color(pick3(t, 0xFF4F0D3Au32, 0xFF242424u32, 0xFFE3D3BEu32)) }
+    if c == 0xFFE0122Eu32 { if t > 4i32 { return color(if t == 5i32 { 0xFFD7263Du32 } else if t == 6i32 { 0xFFFF3355u32 } else { 0xFFB3122Bu32 }) } }
     if c == 0xFFE0122Eu32 { return color(pick3(t, 0xFFFF2E63u32, 0xFFE0122Eu32, 0xFFB3001Bu32)) }
+    if c == 0xFFFFD6DAu32 { if t > 4i32 { return color(if t == 5i32 { 0xFFF5EEF0u32 } else if t == 6i32 { 0xFFE8EAF6u32 } else { 0xFF1C1416u32 }) } }
     if c == 0xFFFFD6DAu32 { return color(pick3(t, 0xFFFFE3F1u32, 0xFFEDEDEDu32, 0xFF23080Bu32)) }
+    if c == 0xFFFF9AA5u32 { if t > 4i32 { return color(if t == 5i32 { 0xFFD9C3C9u32 } else if t == 6i32 { 0xFFAEB4D0u32 } else { 0xFF4A3A3Eu32 }) } }
     if c == 0xFFFF9AA5u32 { return color(pick3(t, 0xFFFF8FC1u32, 0xFFB0B0B0u32, 0xFF4D1419u32)) }
+    if c == 0xFF8A3A44u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF8B737Au32 } else if t == 6i32 { 0xFF6A7090u32 } else { 0xFF8C7B7Eu32 }) } }
     if c == 0xFF8A3A44u32 { return color(pick3(t, 0xFF9A4F7Cu32, 0xFF6E6E6Eu32, 0xFF8C6A62u32)) }
+    if c == 0xD017060Au32 { if t > 4i32 { return color(if t == 5i32 { 0xFF161013u32 } else if t == 6i32 { 0xFF10131Eu32 } else { 0xFFFFFFFFu32 }) } }
     if c == 0xD017060Au32 { return color(pick3(t, 0xD0230822u32, 0xD0161616u32, 0xE6FBF5EAu32)) }
+    if c == 0xF07A0A1Cu32 { if t > 4i32 { return color(if t == 5i32 { 0xFF4A1C28u32 } else if t == 6i32 { 0xFF3A1830u32 } else { 0xFFF6D3D8u32 }) } }
     if c == 0xF07A0A1Cu32 { return color(pick3(t, 0xF07A1050u32, 0xF0404040u32, 0xF0F1B9B9u32)) }
+    if c == 0xF5160507u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF161013u32 } else if t == 6i32 { 0xFF10131Eu32 } else { 0xFFF0E7DCu32 }) } }
     if c == 0xF5160507u32 { return color(pick3(t, 0xF51D061Au32, 0xF5121212u32, 0xF5E6D9C6u32)) }
     color(c)
 }
@@ -175,7 +186,21 @@ priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails {
     bar.set_background_color(tone(ctx, 0xF5160507u32)?)?
     bar.set_id(103i32)?
     pair(act, bar, "PIN / UNPIN", 11i32, "COPY", 12i32)?
-    pair(act, bar, "DUPLICATE", 8i32, "DELETE", 9i32)?
+    add(ctx, bar, button(act, "DUPLICATE", 8i32, 0i32)?.as_view())?
+    let rail = android.widget.FrameLayout.new(ctx)?
+    let hint = label(ctx, "SLIDE TO DELETE  >>>", 18.0f32, 0xFFFF9AA5u32)?
+    hint.set_gravity(17i32)?
+    hint.set_background(box_bg(ctx, 0xFF12060Au32, 0xFF5C0F1Bu32)?)?
+    let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, dp(ctx, 52.0f32)?, 17i32)?
+    rail.add_view_view_layout_params(hint.as_view(), full.as_layout_params())?
+    let slider = android.widget.SeekBar.new(ctx)?
+    slider.set_max(100i32)?
+    slider.set_thumb(ctx.get_drawable(art(ctx, "thumb")?)?)?
+    slider.set_progress_drawable(ctx.get_drawable(art(ctx, "nothing")?)?)?
+    slider.set_padding(dp(ctx, 28.0f32)?, 0i32, dp(ctx, 28.0f32)?, 0i32)?
+    slider.set_on_seek_bar_change_listener(Confirm { act: act.downgrade()? }.into_java()?)?
+    rail.add_view_view_layout_params(slider.as_view(), full.as_layout_params())?
+    add(ctx, bar, rail.as_view())?
     add(ctx, bar, button(act, "DONE", 10i32, 0i32)?.as_view())?
     bar.set_visibility(if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })?
     let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?, 80i32)?
@@ -333,7 +358,8 @@ priv fn show_draw(act: android.app.Activity, id: i32) needs { ns.android.runtime
     let body = page(ctx)?
     let t = theme(ctx)?
     body.set_background_resource(art(ctx, "bg$t")?)?
-    pair(act, body, "DONE", 25i32, "CLEAR", 26i32)?
+    pair(act, body, "DONE", 25i32, "ERASER", 30i32)?
+    pair(act, body, "UNDO", 31i32, "REDO", 32i32)?
     let bmp = load_sketch(ctx, id)?
     let view = android.widget.ImageView.new(ctx)?
     view.set_id(109i32)?
@@ -345,10 +371,52 @@ priv fn show_draw(act: android.app.Activity, id: i32) needs { ns.android.runtime
     pen.set_color(tone(ctx, 0xFFE0122Eu32)?)?
     pen.set_stroke_width(dp(ctx, 4.0f32)?.to_f32())?
     pen.set_stroke_cap(android.graphics.Paint_Cap.ROUND()?)?
-    view.set_on_touch_listener(Pen { bmp: ns.android.runtime.Jni.new_global_ref(bmp.as_raw())?, paint: ns.android.runtime.Jni.new_global_ref(pen.as_raw())?, x: 0.0f32, y: 0.0f32 }.into_java()?)?
+    pen.set_style(android.graphics.Paint_Style.STROKE()?)?
+    let wipe = android.graphics.Paint.new()?
+    wipe.set_style(android.graphics.Paint_Style.STROKE()?)?
+    wipe.set_stroke_cap(android.graphics.Paint_Cap.ROUND()?)?
+    let _ = wipe.set_xfermode(android.graphics.PorterDuffXfermode.new(android.graphics.PorterDuff_Mode.CLEAR()?)?.as_xfermode())?
+    view.set_on_touch_listener(Pen { bmp: ns.android.runtime.Jni.new_global_ref(bmp.as_raw())?, paint: ns.android.runtime.Jni.new_global_ref(pen.as_raw())?, x: 0.0f32, y: 0.0f32, mx: 0.0f32, my: 0.0f32, wipe: ns.android.runtime.Jni.new_global_ref(wipe.as_raw())? }.into_java()?)?
+    put_int(ctx, "eraser", 0i32)?
+    put_int(ctx, "hi", 0i32)?
+    put_int(ctx, "hm", 0i32)?
+    snap(ctx, bmp, 0i32)?
     let lp = android.widget.LinearLayout_LayoutParams.new_int_int(bmp.get_width()?, bmp.get_height()?)?
     body.add_view_view_layout_params(view.as_view(), lp.as_layout_params())?
+    add(ctx, body, button(act, "CLEAR", 26i32, 0i32)?.as_view())?
     act.set_content_view(body.as_view())?
+}
+
+priv fn snap(ctx: android.content.Context, bmp: android.graphics.Bitmap, n: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let out = java.io.FileOutputStream.new("${sketch_path(ctx, 0i32)?}.$n")?
+    let _ = bmp.compress(android.graphics.Bitmap_CompressFormat.PNG()?, 100i32, out.as_output_stream())?
+    out.close()?
+}
+
+priv fn canvas_bitmap(act: android.app.Activity) -> android.graphics.Bitmap needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let pane = android.widget.ImageView.from_raw(act.find_view_by_id(109i32)?.raw)
+    android.graphics.drawable.BitmapDrawable.from_raw(pane.get_drawable()?.raw).get_bitmap()?
+}
+
+// Move through the stroke history without rebuilding the screen.
+priv fn travel(act: android.app.Activity, by: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let p = prefs(ctx)?
+    let n = p.get_int("hi", 0i32)? + by
+    if n < 0i32 || n > p.get_int("hm", 0i32)? { return }
+    put_int(ctx, "hi", n)?
+    let bmp = canvas_bitmap(act)?
+    bmp.erase_color(0i32)?
+    let old = android.graphics.BitmapFactory.decode_file("${sketch_path(ctx, 0i32)?}.$n")?
+    android.graphics.Canvas.new_bitmap(bmp)?.draw_bitmap_bitmap_float_float_paint(old, 0.0f32, 0.0f32, android.graphics.Paint.new()?)?
+    act.find_view_by_id(109i32)?.invalidate()?
+}
+
+priv fn remember_stroke(ctx: android.content.Context, bmp: android.graphics.Bitmap) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let n = prefs(ctx)?.get_int("hi", 0i32)? + 1i32
+    snap(ctx, bmp, n)?
+    put_int(ctx, "hi", n)?
+    put_int(ctx, "hm", n)?
 }
 
 @java.extend("android.view.View.OnTouchListener")
@@ -358,22 +426,47 @@ pub struct Pen {
     pub paint: ns.android.runtime.GlobalRef,
     pub x: f32,
     pub y: f32,
+    pub mx: f32,
+    pub my: f32,
+    pub wipe: ns.android.runtime.GlobalRef,
 }
 
 pub fn Pen.on_touch(mut me: Pen, pane: android.view_.View, event: android.view_.MotionEvent) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = pane.get_context()?
     let action = event.get_action()?
     let x = event.get_x()?
     let y = event.get_y()?
     if action == 0i32 {
         me.x = x
         me.y = y
+        me.mx = x
+        me.my = y
     }
     if action != 3i32 {
-        let canvas = android.graphics.Canvas.new_bitmap(android.graphics.Bitmap.from_raw(me.bmp.raw))?
-        canvas.draw_line(me.x, me.y, x + 0.1f32, y, android.graphics.Paint.from_raw(me.paint.raw))?
+        let bmp = android.graphics.Bitmap.from_raw(me.bmp.raw)
+        let paint = android.graphics.Paint.from_raw(me.paint.raw)
+        let rub = prefs(ctx)?.get_int("eraser", 0i32)? == 1i32
+        let nx = (me.x + x) / 2.0f32
+        let ny = (me.y + y) / 2.0f32
+        // faster strokes come out thinner
+        let dx = x - me.x
+        let dy = y - me.y
+        let speed = (if dx < 0.0f32 { 0.0f32 - dx } else { dx }) + (if dy < 0.0f32 { 0.0f32 - dy } else { dy })
+        let base = dp(ctx, 1.0f32)?.to_f32()
+        let thick = if rub { 22.0f32 * base } else { base * (2.0f32 + 60.0f32 / (speed + 20.0f32)) }
+        paint.set_stroke_width(thick)?
+        let path = android.graphics.Path.new()?
+        path.move_to(me.mx, me.my)?
+        path.quad_to(me.x, me.y, if action == 1i32 { x } else { nx }, if action == 1i32 { y + 0.1f32 } else { ny })?
+        let used = if rub { android.graphics.Paint.from_raw(me.wipe.raw) } else { paint }
+        used.set_stroke_width(thick)?
+        android.graphics.Canvas.new_bitmap(bmp)?.draw_path(path, used)?
         me.x = x
         me.y = y
+        me.mx = nx
+        me.my = ny
         pane.invalidate()?
+        if action == 1i32 { remember_stroke(ctx, bmp)? }
     }
     true
 }
@@ -389,56 +482,82 @@ pub struct Fx {
 
 pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics.Canvas) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = this.get_context()?
+    let p = prefs(ctx)?
     let paint = android.graphics.Paint.from_raw(me.paint.raw)
     let t = (android.os.SystemClock.uptime_millis()? - me.start).to_i32().to_f32() / 1000.0f32
-    let w = this.get_width()?.to_f32()
-    let u = w / 100.0f32
-    let y = prefs(ctx)?.get_int("fb", 0i32)?.to_f32()
-    paint.set_color(color(0xFFE0122Eu32))?
-    let n = 0i32
-    while n < 9i32 {
-        let x = (8.0f32 + n.to_f32() * 10.5f32) * u
-        if me.splash {
-            let side = n.to_f32() - 4.0f32
-            if t < 0.45f32 { canvas.draw_circle(x + side * t * 30.0f32 * u, y - t * 70.0f32 * u + t * t * 190.0f32 * u, (1.6f32 - t * 2.0f32) * u, paint)? }
-        } else {
-            // slower, fatter drops on some anchors
-            let p = t * (0.55f32 + (n % 3i32).to_f32() * 0.14f32) + n.to_f32() * 0.37f32
-            let f = p - p.to_i32().to_f32()
-            canvas.draw_circle(x, y - 0.4f32 * u, 1.5f32 * u, paint)?
-            if f < 0.6f32 {
-                let g = f / 0.6f32
-                canvas.draw_circle(x, y + g * g * 3.0f32 * u, (0.6f32 + g * 1.5f32) * u, paint)?
-            } else {
-                let g = (f - 0.6f32) / 0.4f32
-                let fall = y + 3.0f32 * u + g * g * 24.0f32 * u
-                canvas.draw_circle(x, fall, (2.1f32 - g * 1.4f32) * u, paint)?
-                if g < 0.5f32 {
-                    let k = 1i32
-                    while k < 8i32 {
-                        let q = k.to_f32() / 8.0f32
-                        canvas.draw_circle(x, y + (fall - y) * q, (1.0f32 - g * 1.8f32) * u, paint)?
-                        k += 1i32
-                    }
-                }
-            }
+    let u = this.get_width()?.to_f32() / 100.0f32
+    let y = p.get_int("fb", 0i32)?.to_f32() - 0.6f32 * u
+    let left = p.get_int("fl", 0i32)?.to_f32() + 5.0f32 * u
+    let wide = p.get_int("fw", 0i32)?.to_f32() - 10.0f32 * u
+    paint.set_color(color(0xFFC8102Eu32))?
+    if me.splash {
+        let n = 0i32
+        while n < 22i32 && t < 0.5f32 {
+            let side = (n % 7i32).to_f32() - 3.0f32
+            let x = left + wide * n.to_f32() / 21.0f32
+            canvas.draw_circle(x + side * t * 24.0f32 * u, y - t * (45.0f32 + (n % 4i32).to_f32() * 18.0f32) * u + t * t * 200.0f32 * u, (1.5f32 - t * 2.4f32) * u, paint)?
+            n += 1i32
         }
-        n += 1i32
-    }
-    let gap = prefs(ctx)?.get_int("gap", 0i32)?.to_f32()
-    if !me.splash && gap != 0.0f32 {
-        let from = y - prefs(ctx)?.get_int("half", 0i32)?.to_f32()
-        let far = if gap < 0.0f32 { 0.0f32 - gap } else { gap }
-        let pull = far / (far + 12.0f32 * u)
+    } else {
+        // wet lip hugging the bottom edge, sagging unevenly
+        let path = android.graphics.Path.new()?
+        path.move_to(left, y - 1.2f32 * u)?
+        path.line_to(left + wide, y - 1.2f32 * u)?
         let k = 0i32
-        while k <= 24i32 {
-            let q = k.to_f32() / 24.0f32
-            let waist = 4.0f32 * q * (1.0f32 - q)
-            canvas.draw_circle(50.0f32 * u, from + gap * q, (6.0f32 - 5.2f32 * waist * pull) * u, paint)?
+        while k < 9i32 {
+            let w = wide / 9.0f32
+            let x = left + wide - w * k.to_f32()
+            let sag = 2.2f32 + wave(k.to_f32() * 0.37f32 + t * 0.35f32) * 1.3f32
+            path.quad_to(x - w * 0.5f32, y + sag * u, x - w, y + 0.5f32 * u)?
             k += 1i32
         }
+        path.close()?
+        canvas.draw_path(path, paint)?
+        let n = 0i32
+        while n < 7i32 {
+            let x = left + wide * (n.to_f32() + 0.5f32 + wave(n.to_f32() * 0.31f32) * 0.22f32) / 7.0f32
+            let q = t * (0.4f32 + (n % 3i32).to_f32() * 0.11f32) + n.to_f32() * 0.37f32
+            let f = q - q.to_i32().to_f32()
+            let g = if f < 0.65f32 { f / 0.65f32 } else { 0.0f32 }
+            let len = (2.0f32 + g * g * (7.0f32 + (n % 4i32).to_f32() * 2.5f32)) * u
+            let bulb = (1.0f32 + g * 0.9f32) * u
+            let neck = bulb * (0.8f32 - g * 0.5f32)
+            paint.set_color(color(0xFFC8102Eu32))?
+            path.reset()?
+            path.move_to(x - 3.0f32 * u, y)?
+            path.cubic_to(x - neck, y + 1.0f32 * u, x - neck, y + len * 0.7f32, x - bulb, y + len)?
+            path.line_to(x + bulb, y + len)?
+            path.cubic_to(x + neck, y + len * 0.7f32, x + neck, y + 1.0f32 * u, x + 3.0f32 * u, y)?
+            path.close()?
+            canvas.draw_path(path, paint)?
+            canvas.draw_circle(x, y + len, bulb, paint)?
+            if f >= 0.65f32 {
+                let d = (f - 0.65f32) / 0.35f32
+                let fall = y + (10.0f32 + d * d * 34.0f32) * u
+                canvas.draw_circle(x, fall, (1.6f32 - d) * u, paint)?
+                canvas.draw_circle(x, fall - 1.5f32 * u, (0.9f32 - d * 0.6f32) * u, paint)?
+            }
+            paint.set_color(color(0xB0FF8A9Au32))?
+            canvas.draw_circle(x - bulb * 0.35f32, y + len - bulb * 0.3f32, bulb * 0.28f32, paint)?
+            n += 1i32
+        }
+        paint.set_color(color(0xFFC8102Eu32))?
+        let gap = p.get_int("gap", 0i32)?.to_f32()
+        if gap != 0.0f32 {
+            let from = p.get_int("fb", 0i32)?.to_f32() - p.get_int("half", 0i32)?.to_f32()
+            let far = if gap < 0.0f32 { 0.0f32 - gap } else { gap }
+            let pull = far / (far + 12.0f32 * u)
+            let i = 0i32
+            while i <= 30i32 {
+                let r = i.to_f32() / 30.0f32
+                canvas.draw_circle(50.0f32 * u, from + gap * r, (6.0f32 - 20.8f32 * r * (1.0f32 - r) * pull) * u, paint)?
+                i += 1i32
+            }
+            paint.set_color(color(0x90FF8A9Au32))?
+            canvas.draw_circle(48.0f32 * u, from - 2.0f32 * u, 1.6f32 * u, paint)?
+        }
     }
-    if !me.splash || t < 0.45f32 { this.post_invalidate_on_animation()? }
+    if !me.splash || t < 0.5f32 { this.post_invalidate_on_animation()? }
 }
 
 priv fn effect(act: android.app.Activity, splash: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -583,7 +702,11 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
         }
         if !me.moving { return false }
         let mid = pane.get_top()?.to_f32() + pane.get_height()?.to_f32() / 2.0f32 + dy
-        put_int(ctx, "fb", (y - event.get_y()? + pane.get_height()?.to_f32()).to_i32())?
+        let scroll = if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).get_scroll_y()? } else { 0i32 }
+        let grow = if action == 2i32 && under(act, me.id, mid)? > 0i32 { 0.88f32 } else { 1.03f32 }
+        put_int(ctx, "fb", (mid + pane.get_height()?.to_f32() * grow / 2.0f32).to_i32() - scroll)?
+        put_int(ctx, "fl", pane.get_left()?)?
+        put_int(ctx, "fw", pane.get_width()?)?
         if action == 2i32 {
             pane.set_translation_y(dy)?
             // shrinking means "let go to fuse"
@@ -636,6 +759,8 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     pair(act, body, if t == 0i32 { "▶ ARTERIAL" } else { "ARTERIAL" }, 20i32, if t == 1i32 { "▶ CLOT" } else { "CLOT" }, 21i32)?
     pair(act, body, if t == 2i32 { "▶ MONO" } else { "MONO" }, 22i32, if t == 3i32 { "▶ BONE" } else { "BONE" }, 23i32)?
     add(ctx, body, button(act, if t == 4i32 { "▶ DITHER" } else { "DITHER" }, 27i32, 0i32)?.as_view())?
+    pair(act, body, "VELVET", 28i32, "SERUM", 29i32)?
+    add(ctx, body, button(act, "PAPER CRIMSON", 33i32, 0i32)?.as_view())?
     add(ctx, body, label(ctx, "┌─[ WI-FI HOSTING ]──┐", 26.0f32, 0xFFE0122Eu32)?.as_view())?
     if hosting(ctx)? {
         let ip = p.get_string("ip", "")?
@@ -938,6 +1063,12 @@ priv fn splash(act: android.app.Activity) needs { ns.android.runtime.Jni } fails
     }.into_java_context(ctx)?
     view.set_background_color(tone(ctx, 0xFF070203u32)?)?
     act.set_content_view(view)?
+    try {
+        let audio = android.media.AudioManager.from_raw(ctx.get_system_service("audio")?.raw)
+        if audio.get_ringer_mode()? == 2i32 {
+            android.media.MediaPlayer.create(ctx, ctx.get_resources()?.get_identifier("drip", "raw", ctx.get_package_name()?)?)?.start()?
+        }
+    } catch { _ => {} }
     let _ = view.post_delayed(Splash { act: act.downgrade()? }.into_java()?, 1500i64)?
 }
 
@@ -1080,7 +1211,7 @@ priv fn form(pin: str, id: str, title: str, body: str, button: str) -> str {
 priv fn site(ctx: android.content.Context, pin: str) -> str needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let p = prefs(ctx)?
     let fresh = form(pin, "new", "", "", "Add note")
-    let out = "<h1>BLOOD_NOTES</h1><a href=\"/?pin=$pin\">&#8635; Sync now</a>$fresh"
+    let out = "<h1>BLOOD_NOTES</h1><a href=\"/?pin=$pin\">&#8635; Sync now</a> <input id=q placeholder=Search> <button id=x type=button>Export Markdown</button>$fresh"
     let id = p.get_int("next", 1i32)? - 1i32
     while id > 0i32 {
         if p.get_int("s$id", 0i32)? > 0i32 {
@@ -1089,7 +1220,8 @@ priv fn site(ctx: android.content.Context, pin: str) -> str needs { ns.android.r
         }
         id -= 1i32
     }
-    out
+    let js = "<script>var F=[].slice.call(document.forms);var q=document.getElementById('q');q.oninput=function(){F.slice(1).forEach(function(f){f.hidden=(f.t.value+f.b.value).toLowerCase().indexOf(q.value.toLowerCase())<0})};F.forEach(function(f){f.oninput=function(){f.classList.add('dirty')};f.onkeydown=function(e){if((e.ctrlKey||e.metaKey)&&e.key=='s'){e.preventDefault();f.submit()}}});document.getElementById('x').onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([F.slice(1).map(function(f){return '# '+f.t.value+'\\n\\n'+f.b.value}).join('\\n\\n')]));a.download='blood-notes.md';a.click()}</script>"
+    "$out$js"
 }
 
 priv fn serve(ctx: android.content.Context, client: java.net.Socket) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -1151,7 +1283,7 @@ priv fn serve(ctx: android.content.Context, client: java.net.Socket) needs { ns.
     } else {
         page = site(ctx, real)?
     }
-    let style = "<meta charset=utf-8><meta name=viewport content='width=device-width'><style>body{background:#0b0405;color:#ffd6da;font:15px monospace;max-width:640px;margin:auto;padding:16px}h1,a{color:#e0122e}form{background:#17060a;border:1px solid #5c0f1b;box-shadow:6px 6px 0 #5c0f1b;padding:12px;margin:12px 0}input,textarea{box-sizing:border-box;width:100%;background:#0b0405;color:inherit;border:1px solid #5c0f1b;border-radius:0;padding:8px;margin-bottom:8px;font:inherit}button{background:#e0122e;color:#fff;border:0;border-radius:0;padding:8px 18px}</style>"
+    let style = "<meta charset=utf-8><meta name=viewport content='width=device-width'><style>body{background:#0b0405;color:#ffd6da;font:15px monospace;max-width:760px;margin:auto;padding:16px}h1,a{color:#e0122e}form{background:#17060a;border:1px solid #5c0f1b;box-shadow:6px 6px 0 #5c0f1b;padding:12px;margin:12px 0}input,textarea{box-sizing:border-box;width:100%;background:#0b0405;color:inherit;border:1px solid #5c0f1b;border-radius:0;padding:8px;margin-bottom:8px;font:inherit}button{background:#e0122e;color:#fff;border:0;border-radius:0;padding:8px 18px}form{transition:transform .15s,border-color .15s;animation:in .35s both}form:focus-within{transform:translateY(-2px);border-color:#e0122e}.dirty{border-color:#ffb020}.dirty:after{content:'unsaved - Ctrl+S';color:#ffb020;margin-left:10px}@keyframes in{from{opacity:0;transform:translateY(12px)}}</style>"
     let writer = java.io.OutputStreamWriter.new_output_stream_string(client.get_output_stream()?, "UTF-8")?
     writer.write("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n$style$page")?
     writer.flush()?
@@ -1226,6 +1358,40 @@ pub fn Blink.run(me: Blink) needs { ns.android.runtime.Jni } fails { ns.android.
             v.set_text(if me.on { "> BLOOD_NOTES_" } else { "> BLOOD_NOTES " })?
             let _ = v.post_delayed(Blink { view: v.downgrade()?, on: !me.on }.into_java()?, 500i64)?
         }
+    }
+}
+
+@java.extend("android.widget.SeekBar.OnSeekBarChangeListener")
+@java.override(on_progress_changed, on_start_tracking_touch, on_stop_tracking_touch)
+pub struct Confirm {
+    pub act: ns.android.runtime.WeakRef,
+}
+
+pub fn Confirm.on_progress_changed(me: Confirm, _bar: android.widget.SeekBar, _p: i32, _user: bool) { let _ = me }
+
+pub fn Confirm.on_start_tracking_touch(me: Confirm, _bar: android.widget.SeekBar) { let _ = me }
+
+// Only a full slide deletes; the rebuild waits until the touch is over.
+pub fn Confirm.on_stop_tracking_touch(me: Confirm, bar: android.widget.SeekBar) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        if bar.get_progress()? >= 92i32 {
+            let _ = bar.post(Confirmed { act: android.app.Activity.from_raw(raw).downgrade()? }.into_java()?)?
+        } else { bar.set_progress(0i32)? }
+    }
+}
+
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Confirmed {
+    pub act: ns.android.runtime.WeakRef,
+}
+
+pub fn Confirmed.run(me: Confirmed) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        remember(act)?
+        trash(act.as_context())?
+        show_list(act, "")?
     }
 }
 
@@ -1346,12 +1512,20 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             show_editor(act, prefs(ctx)?.get_int("open", 0i32)?)?
         }
         if a == 26i32 {
-            let open = prefs(ctx)?.get_int("open", 0i32)?
-            let _ = java.io.File.new(sketch_path(ctx, open)?)?.delete()?
-            show_draw(act, open)?
+            let bmp = canvas_bitmap(act)?
+            bmp.erase_color(0i32)?
+            act.find_view_by_id(109i32)?.invalidate()?
+            remember_stroke(ctx, bmp)?
         }
-        if a == 27i32 {
-            put_int(ctx, "theme", 4i32)?
+        if a == 30i32 {
+            let on = 1i32 - prefs(ctx)?.get_int("eraser", 0i32)?
+            put_int(ctx, "eraser", on)?
+            android.widget.Toast.make_text(ctx, if on == 1i32 { "Eraser" } else { "Pen" }, 0i32)?.show()?
+        }
+        if a == 31i32 { travel(act, -1i32)? }
+        if a == 32i32 { travel(act, 1i32)? }
+        if a == 28i32 || a == 29i32 || a == 33i32 {
+            put_int(ctx, "theme", if a == 28i32 { 5i32 } else if a == 29i32 { 6i32 } else { 7i32 })?
             refresh_widget(ctx)?
             show_settings(act)?
         }
