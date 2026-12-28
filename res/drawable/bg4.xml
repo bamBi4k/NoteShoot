@@ -1,0 +1,1 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item><color android:color="#070203"/></item><item><bitmap android:src="@drawable/dither" android:tileModeX="repeat" android:tileModeY="clamp" android:gravity="top" android:filter="false"/></item></layer-list>

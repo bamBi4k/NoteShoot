@@ -12,7 +12,7 @@ priv fn pick3(t: i32, a: u32, b: u32, c: u32) -> u32 { if t == 1i32 { a } else i
 // Call sites name Arterial colors; other themes swap them here.
 priv fn tone(ctx: android.content.Context, c: u32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let t = theme(ctx)?
-    if t == 0i32 { return color(c) }
+    if t == 0i32 || t == 4i32 { return color(c) }
     if c == 0xFF070203u32 { return color(pick3(t, 0xFF12020Fu32, 0xFF0A0A0Au32, 0xFFEFE6D8u32)) }
     if c == 0xFF12060Au32 { return color(pick3(t, 0xFF210720u32, 0xFF141414u32, 0xFFFBF5EAu32)) }
     if c == 0xFF5C0F1Bu32 { return color(pick3(t, 0xFF6B1650u32, 0xFF4A4A4Au32, 0xFF7A1F25u32)) }
@@ -402,12 +402,41 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
             let side = n.to_f32() - 4.0f32
             if t < 0.45f32 { canvas.draw_circle(x + side * t * 30.0f32 * u, y - t * 70.0f32 * u + t * t * 190.0f32 * u, (1.6f32 - t * 2.0f32) * u, paint)? }
         } else {
-            let p = t * 1.3f32 + n.to_f32() * 0.37f32
+            // slower, fatter drops on some anchors
+            let p = t * (0.55f32 + (n % 3i32).to_f32() * 0.14f32) + n.to_f32() * 0.37f32
             let f = p - p.to_i32().to_f32()
-            canvas.draw_circle(x, y, 1.3f32 * u, paint)?
-            canvas.draw_circle(x, y + f * f * 16.0f32 * u, (1.4f32 - f) * u, paint)?
+            canvas.draw_circle(x, y - 0.4f32 * u, 1.5f32 * u, paint)?
+            if f < 0.6f32 {
+                let g = f / 0.6f32
+                canvas.draw_circle(x, y + g * g * 3.0f32 * u, (0.6f32 + g * 1.5f32) * u, paint)?
+            } else {
+                let g = (f - 0.6f32) / 0.4f32
+                let fall = y + 3.0f32 * u + g * g * 24.0f32 * u
+                canvas.draw_circle(x, fall, (2.1f32 - g * 1.4f32) * u, paint)?
+                if g < 0.5f32 {
+                    let k = 1i32
+                    while k < 8i32 {
+                        let q = k.to_f32() / 8.0f32
+                        canvas.draw_circle(x, y + (fall - y) * q, (1.0f32 - g * 1.8f32) * u, paint)?
+                        k += 1i32
+                    }
+                }
+            }
         }
         n += 1i32
+    }
+    let gap = prefs(ctx)?.get_int("gap", 0i32)?.to_f32()
+    if !me.splash && gap != 0.0f32 {
+        let from = y - prefs(ctx)?.get_int("half", 0i32)?.to_f32()
+        let far = if gap < 0.0f32 { 0.0f32 - gap } else { gap }
+        let pull = far / (far + 12.0f32 * u)
+        let k = 0i32
+        while k <= 24i32 {
+            let q = k.to_f32() / 24.0f32
+            let waist = 4.0f32 * q * (1.0f32 - q)
+            canvas.draw_circle(50.0f32 * u, from + gap * q, (6.0f32 - 5.2f32 * waist * pull) * u, paint)?
+            k += 1i32
+        }
     }
     if !me.splash || t < 0.45f32 { this.post_invalidate_on_animation()? }
 }
@@ -481,6 +510,44 @@ priv fn drop_note(act: android.app.Activity, drag: i32, mid: f32) needs { ns.and
     }
 }
 
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Drop {
+    pub act: ns.android.runtime.WeakRef,
+    pub id: i32,
+    pub mid: f32,
+    pub commit: bool,
+}
+
+pub fn Drop.run(me: Drop) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        if !shown(act, 1000i32 + me.id)? { return }
+        if me.commit { drop_note(act, me.id, me.mid)? }
+        remember(act)?
+        show_list(act, "")?
+        effect(act, true)?
+    }
+}
+
+// Signed distance to the closest other card's middle, or 0 when none is near.
+priv fn nearest(act: android.app.Activity, drag: i32, mid: f32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let id = prefs(act.as_context())?.get_int("next", 1i32)? - 1i32
+    let best = 0i32
+    while id > 0i32 {
+        if id != drag && shown(act, 1000i32 + id)? {
+            let v = act.find_view_by_id(1000i32 + id)?
+            let h = v.get_height()?
+            let gap = v.get_top()? + h / 2i32 - mid.to_i32()
+            let far = if gap < 0i32 { 0i32 - gap } else { gap }
+            let old = if best < 0i32 { 0i32 - best } else { best }
+            if far < h && (best == 0i32 || far < old) { best = gap }
+        }
+        id -= 1i32
+    }
+    best
+}
+
 @java.extend("android.view.View.OnTouchListener")
 @java.override(on_touch)
 pub struct Drag {
@@ -511,6 +578,7 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             if shown(act, 103i32)? { act.find_view_by_id(103i32)?.set_visibility(8i32)? }
             pane.set_elevation(30.0f32)?
             pane.set_alpha(0.92f32)?
+            put_int(ctx, "gap", 0i32)?
             effect(act, false)?
         }
         if !me.moving { return false }
@@ -522,13 +590,13 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             let size = if under(act, me.id, mid)? > 0i32 { 0.88f32 } else { 1.03f32 }
             pane.set_scale_x(size)?
             pane.set_scale_y(size)?
+            put_int(ctx, "gap", nearest(act, me.id, mid)?)?
+            put_int(ctx, "half", pane.get_height()? / 2i32)?
         }
         if action == 1i32 || action == 3i32 {
             put_int(ctx, "armed", 0i32)?
-            if action == 1i32 { drop_note(act, me.id, mid)? }
-            remember(act)?
-            show_list(act, "")?
-            effect(act, true)?
+            let _ = pane.post(Drop { act: act.downgrade()?, id: me.id, mid, commit: action == 1i32 }.into_java()?)?
+            me.moving = false
         }
         return true
     }
@@ -567,6 +635,7 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     let t = theme(ctx)?
     pair(act, body, if t == 0i32 { "▶ ARTERIAL" } else { "ARTERIAL" }, 20i32, if t == 1i32 { "▶ CLOT" } else { "CLOT" }, 21i32)?
     pair(act, body, if t == 2i32 { "▶ MONO" } else { "MONO" }, 22i32, if t == 3i32 { "▶ BONE" } else { "BONE" }, 23i32)?
+    add(ctx, body, button(act, if t == 4i32 { "▶ DITHER" } else { "DITHER" }, 27i32, 0i32)?.as_view())?
     add(ctx, body, label(ctx, "┌─[ WI-FI HOSTING ]──┐", 26.0f32, 0xFFE0122Eu32)?.as_view())?
     if hosting(ctx)? {
         let ip = p.get_string("ip", "")?
@@ -1280,6 +1349,11 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             let open = prefs(ctx)?.get_int("open", 0i32)?
             let _ = java.io.File.new(sketch_path(ctx, open)?)?.delete()?
             show_draw(act, open)?
+        }
+        if a == 27i32 {
+            put_int(ctx, "theme", 4i32)?
+            refresh_widget(ctx)?
+            show_settings(act)?
         }
         if a == 6i32 { show_list(act, field(act, 100i32)?)? }
         if a == 7i32 {
