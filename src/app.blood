@@ -199,7 +199,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let ctx = act.as_context()
     let p = prefs(ctx)?
     let body = page(ctx)?
-    let head = label(ctx, "> BLOOD_NOTES█", 40.0f32, 0xFFE0122Eu32)?
+    let head = label(ctx, "> BLOOD_NOTES_", 40.0f32, 0xFFE0122Eu32)?
     head.set_padding(0i32, dp(ctx, 14.0f32)?, 0i32, 0i32)?
     add(ctx, body, head.as_view())?
     let _ = head.post_delayed(Blink { view: head.downgrade()?, on: false }.into_java()?, 500i64)?
@@ -212,7 +212,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     add(ctx, body, search.as_view())?
     add(ctx, body, button(act, "+ NEW NOTE", 1i32, 0i32)?.as_view())?
     add(ctx, body, button(act, "SETTINGS", 13i32, 0i32)?.as_view())?
-    if hosting(ctx)? { add(ctx, body, button(act, "⟳ SYNC NOW", 17i32, 0i32)?.as_view())? }
+    if hosting(ctx)? { add(ctx, body, button(act, "SYNC NOW", 17i32, 0i32)?.as_view())? }
     if p.get_int("trash", 0i32)? > 0i32 {
         add(ctx, body, button(act, "UNDO DELETE", 7i32, 0i32)?.as_view())?
     }
@@ -222,19 +222,22 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let want = 2i32
     let order = 0i64
     while want > 0i32 {
-        let id = next - 1i32
+        let prev = 9000000000000000000i64
+        let id = after(ctx, want, prev)?
         while id > 0i32 {
-            if p.get_int("s$id", 0i32)? == want {
+            if true {
                 let t = p.get_string("t$id", "")?
                 let b = p.get_string("b$id", "")?
                 if true {
                     let on = p.get_int("x$id", 0i32)? == 1i32
                     let mark = if want == 2i32 { "── PINNED" } else { "" }
                     let head = if t.len() == 0 { "untitled" } else { t }
-                    let card = label(ctx, "▓▓ note_$id.txt $mark\n$head\n$b", 22.0f32, 0xFFFF9AA5u32)?
+                    let pic = if has_sketch(ctx, id)? { " [sketch]" } else { "" }
+                    let card = label(ctx, "> note_$id.txt $mark$pic\n$head\n$b", 22.0f32, 0xFFFF9AA5u32)?
                     card.set_max_lines(4i32)?
                     card.set_line_spacing(0.0f32, 1.1f32)?
                     card.set_id(1000i32 + id)?
+                    card.set_on_touch_listener(Drag { act: act.downgrade()?, id, from: 0.0f32, moving: false }.into_java()?)?
                     let pad = dp(ctx, 16.0f32)?
                     card.set_padding(pad, pad, pad, pad)?
                     card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, if want == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 })?)?
@@ -245,7 +248,8 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
                     order += 1i64
                 }
             }
-            id -= 1i32
+            prev = key(ctx, id)?
+            id = after(ctx, want, prev)?
         }
         want -= 1i32
     }
@@ -255,6 +259,280 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     filter(act, q0)?
     let v = act.find_view_by_id(99i32)?
     let _ = v.post(Restore { act: act.downgrade()?, y: p.get_int("y", 0i32)? }.into_java()?)?
+}
+
+priv fn key(ctx: android.content.Context, id: i32) -> i64 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    prefs(ctx)?.get_int("o$id", id * 1000i32)?.to_i64() * 100000i64 + id.to_i64()
+}
+
+// The note that comes after `prev` in the list, for one group (pinned or not).
+priv fn after(ctx: android.content.Context, want: i32, prev: i64) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let p = prefs(ctx)?
+    let id = p.get_int("next", 1i32)? - 1i32
+    let best = 0i32
+    let top = 0i64
+    while id > 0i32 {
+        if p.get_int("s$id", 0i32)? == want {
+            let k = key(ctx, id)?
+            if k < prev && k > top {
+                top = k
+                best = id
+            }
+        }
+        id -= 1i32
+    }
+    best
+}
+
+priv fn sketch_path(ctx: android.content.Context, id: i32) -> str needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let dir = ctx.get_files_dir()?.get_absolute_path()?
+    "$dir/sketch_$id.png"
+}
+
+priv fn has_sketch(ctx: android.content.Context, id: i32) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } { java.io.File.new(sketch_path(ctx, id)?)?.exists()? }
+
+// A mutable bitmap holding the saved drawing, or a blank one.
+priv fn load_sketch(ctx: android.content.Context, id: i32) -> android.graphics.Bitmap needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let w = dp(ctx, 328.0f32)?
+    let bmp = android.graphics.Bitmap.create_bitmap_int_int_config(w, w * 4i32 / 3i32, android.graphics.Bitmap_Config.ARGB_8888()?)?
+    if has_sketch(ctx, id)? {
+        let old = android.graphics.BitmapFactory.decode_file(sketch_path(ctx, id)?)?
+        android.graphics.Canvas.new_bitmap(bmp)?.draw_bitmap_bitmap_float_float_paint(old, 0.0f32, 0.0f32, android.graphics.Paint.new()?)?
+    }
+    bmp
+}
+
+priv fn write_sketch(ctx: android.content.Context, id: i32, bmp: android.graphics.Bitmap) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let out = java.io.FileOutputStream.new(sketch_path(ctx, id)?)?
+    let _ = bmp.compress(android.graphics.Bitmap_CompressFormat.PNG()?, 100i32, out.as_output_stream())?
+    out.close()?
+}
+
+// Lays one note's drawing over another's (used by duplicate and fuse).
+priv fn merge_sketch(ctx: android.content.Context, from: i32, to: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if has_sketch(ctx, from)? {
+        let bmp = load_sketch(ctx, to)?
+        android.graphics.Canvas.new_bitmap(bmp)?.draw_bitmap_bitmap_float_float_paint(load_sketch(ctx, from)?, 0.0f32, 0.0f32, android.graphics.Paint.new()?)?
+        write_sketch(ctx, to, bmp)?
+    }
+}
+
+priv fn save_drawing(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if shown(act, 109i32)? {
+        let ctx = act.as_context()
+        let id = prefs(ctx)?.get_int("open", 0i32)?
+        let view = android.widget.ImageView.from_raw(act.find_view_by_id(109i32)?.raw)
+        let art = android.graphics.drawable.BitmapDrawable.from_raw(view.get_drawable()?.raw)
+        write_sketch(ctx, id, art.get_bitmap()?)?
+        touch(ctx, id)?
+    }
+}
+
+priv fn show_draw(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let body = page(ctx)?
+    let t = theme(ctx)?
+    body.set_background_resource(art(ctx, "bg$t")?)?
+    pair(act, body, "DONE", 25i32, "CLEAR", 26i32)?
+    let bmp = load_sketch(ctx, id)?
+    let view = android.widget.ImageView.new(ctx)?
+    view.set_id(109i32)?
+    view.set_image_bitmap(bmp)?
+    view.set_background(box_bg(ctx, 0xFF12060Au32, 0xFF5C0F1Bu32)?)?
+    view.set_padding(0i32, 0i32, 0i32, 0i32)?
+    let pen = android.graphics.Paint.new()?
+    pen.set_anti_alias(true)?
+    pen.set_color(tone(ctx, 0xFFE0122Eu32)?)?
+    pen.set_stroke_width(dp(ctx, 4.0f32)?.to_f32())?
+    pen.set_stroke_cap(android.graphics.Paint_Cap.ROUND()?)?
+    view.set_on_touch_listener(Pen { bmp: ns.android.runtime.Jni.new_global_ref(bmp.as_raw())?, paint: ns.android.runtime.Jni.new_global_ref(pen.as_raw())?, x: 0.0f32, y: 0.0f32 }.into_java()?)?
+    let lp = android.widget.LinearLayout_LayoutParams.new_int_int(bmp.get_width()?, bmp.get_height()?)?
+    body.add_view_view_layout_params(view.as_view(), lp.as_layout_params())?
+    act.set_content_view(body.as_view())?
+}
+
+@java.extend("android.view.View.OnTouchListener")
+@java.override(on_touch)
+pub struct Pen {
+    pub bmp: ns.android.runtime.GlobalRef,
+    pub paint: ns.android.runtime.GlobalRef,
+    pub x: f32,
+    pub y: f32,
+}
+
+pub fn Pen.on_touch(mut me: Pen, pane: android.view_.View, event: android.view_.MotionEvent) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let action = event.get_action()?
+    let x = event.get_x()?
+    let y = event.get_y()?
+    if action == 0i32 {
+        me.x = x
+        me.y = y
+    }
+    if action != 3i32 {
+        let canvas = android.graphics.Canvas.new_bitmap(android.graphics.Bitmap.from_raw(me.bmp.raw))?
+        canvas.draw_line(me.x, me.y, x + 0.1f32, y, android.graphics.Paint.from_raw(me.paint.raw))?
+        me.x = x
+        me.y = y
+        pane.invalidate()?
+    }
+    true
+}
+
+// ---- drag to sort, drop on a note to fuse ----
+@java.extend("android.view.View")
+@java.override(on_draw: "never")
+pub struct Fx {
+    pub paint: ns.android.runtime.GlobalRef,
+    pub start: i64,
+    pub splash: bool,
+}
+
+pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics.Canvas) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = this.get_context()?
+    let paint = android.graphics.Paint.from_raw(me.paint.raw)
+    let t = (android.os.SystemClock.uptime_millis()? - me.start).to_i32().to_f32() / 1000.0f32
+    let w = this.get_width()?.to_f32()
+    let u = w / 100.0f32
+    let y = prefs(ctx)?.get_int("fb", 0i32)?.to_f32()
+    paint.set_color(color(0xFFE0122Eu32))?
+    let n = 0i32
+    while n < 9i32 {
+        let x = (8.0f32 + n.to_f32() * 10.5f32) * u
+        if me.splash {
+            let side = n.to_f32() - 4.0f32
+            if t < 0.45f32 { canvas.draw_circle(x + side * t * 30.0f32 * u, y - t * 70.0f32 * u + t * t * 190.0f32 * u, (1.6f32 - t * 2.0f32) * u, paint)? }
+        } else {
+            let p = t * 1.3f32 + n.to_f32() * 0.37f32
+            let f = p - p.to_i32().to_f32()
+            canvas.draw_circle(x, y, 1.3f32 * u, paint)?
+            canvas.draw_circle(x, y + f * f * 16.0f32 * u, (1.4f32 - f) * u, paint)?
+        }
+        n += 1i32
+    }
+    if !me.splash || t < 0.45f32 { this.post_invalidate_on_animation()? }
+}
+
+priv fn effect(act: android.app.Activity, splash: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let paint = android.graphics.Paint.new()?
+    paint.set_anti_alias(true)?
+    let view = Fx { paint: ns.android.runtime.Jni.new_global_ref(paint.as_raw())?, start: android.os.SystemClock.uptime_millis()?, splash }.into_java_context(ctx)?
+    view.set_id(110i32)?
+    let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 48i32)?
+    act.add_content_view(view, lp.as_layout_params())?
+}
+
+// The card under the dragged one's middle: id when well inside it, else 0.
+priv fn under(act: android.app.Activity, drag: i32, mid: f32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let id = prefs(act.as_context())?.get_int("next", 1i32)? - 1i32
+    while id > 0i32 {
+        if id != drag && shown(act, 1000i32 + id)? {
+            let v = act.find_view_by_id(1000i32 + id)?
+            let top = v.get_top()?.to_f32()
+            let h = v.get_height()?.to_f32()
+            if mid > top + h * 0.25f32 && mid < top + h * 0.75f32 { return id }
+        }
+        id -= 1i32
+    }
+    0i32
+}
+
+priv fn drop_note(act: android.app.Activity, drag: i32, mid: f32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let p = prefs(ctx)?
+    let target = under(act, drag, mid)?
+    let want = p.get_int("s$drag", 1i32)?
+    if target > 0i32 {
+        let old = p.get_string("b$target", "")?
+        let title = p.get_string("t$drag", "")?
+        let body = p.get_string("b$drag", "")?
+        put_str(ctx, "b$target", "$old\n\n~~~~ fused: $title ~~~~\n$body")?
+        merge_sketch(ctx, drag, target)?
+        touch(ctx, target)?
+        clear_picks(ctx)?
+        toggle(ctx, drag)?
+        trash(ctx)?
+        put_str(ctx, "ub", old)?
+        put_int(ctx, "fused", target)?
+    } else {
+        let total = p.get_int("next", 1i32)?
+        let rank = total
+        let placed = false
+        let prev = 9000000000000000000i64
+        let id = after(ctx, want, prev)?
+        while id > 0i32 {
+            prev = key(ctx, id)?
+            let following = after(ctx, want, prev)?
+            if id != drag {
+                if !placed && shown(act, 1000i32 + id)? {
+                    let v = act.find_view_by_id(1000i32 + id)?
+                    if mid < v.get_top()?.to_f32() + v.get_height()?.to_f32() / 2.0f32 {
+                        put_int(ctx, "o$drag", rank * 1000i32)?
+                        rank -= 1i32
+                        placed = true
+                    }
+                }
+                put_int(ctx, "o$id", rank * 1000i32)?
+                rank -= 1i32
+            }
+            id = following
+        }
+        if !placed { put_int(ctx, "o$drag", rank * 1000i32)? }
+    }
+}
+
+@java.extend("android.view.View.OnTouchListener")
+@java.override(on_touch)
+pub struct Drag {
+    pub act: ns.android.runtime.WeakRef,
+    pub id: i32,
+    pub from: f32,
+    pub moving: bool,
+}
+
+pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view_.MotionEvent) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        let ctx = act.as_context()
+        let action = event.get_action()?
+        let y = event.get_raw_y()?
+        if action == 0i32 {
+            me.from = y
+            me.moving = false
+            put_int(ctx, "armed", 0i32)?
+            return false
+        }
+        if prefs(ctx)?.get_int("armed", 0i32)? != me.id { return false }
+        let dy = y - me.from
+        let far = dy > dp(ctx, 14.0f32)?.to_f32() || dy < 0.0f32 - dp(ctx, 14.0f32)?.to_f32()
+        if action == 2i32 && !me.moving && far {
+            me.moving = true
+            clear_picks(ctx)?
+            if shown(act, 103i32)? { act.find_view_by_id(103i32)?.set_visibility(8i32)? }
+            pane.set_elevation(30.0f32)?
+            pane.set_alpha(0.92f32)?
+            effect(act, false)?
+        }
+        if !me.moving { return false }
+        let mid = pane.get_top()?.to_f32() + pane.get_height()?.to_f32() / 2.0f32 + dy
+        put_int(ctx, "fb", (y - event.get_y()? + pane.get_height()?.to_f32()).to_i32())?
+        if action == 2i32 {
+            pane.set_translation_y(dy)?
+            // shrinking means "let go to fuse"
+            let size = if under(act, me.id, mid)? > 0i32 { 0.88f32 } else { 1.03f32 }
+            pane.set_scale_x(size)?
+            pane.set_scale_y(size)?
+        }
+        if action == 1i32 || action == 3i32 {
+            put_int(ctx, "armed", 0i32)?
+            if action == 1i32 { drop_note(act, me.id, mid)? }
+            remember(act)?
+            show_list(act, "")?
+            effect(act, true)?
+        }
+        return true
+    }
+    false
 }
 
 priv fn filter(act: android.app.Activity, query: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -325,6 +603,7 @@ priv fn bulk(act: android.app.Activity, action: i32) needs { ns.android.runtime.
                 let copy = create(ctx)?
                 put_str(ctx, "t$copy", t)?
                 put_str(ctx, "b$copy", b)?
+                merge_sketch(ctx, id, copy)?
                 touch(ctx, copy)?
             }
             joined = "$joined$t\n$b\n\n"
@@ -349,6 +628,13 @@ priv fn show_editor(act: android.app.Activity, id: i32) needs { ns.android.runti
     area.set_gravity(48i32)?
     add(ctx, body, area.as_view())?
     rise(ctx, area.as_view(), 60i64)?
+    add(ctx, body, button(act, "DRAW", 24i32, id)?.as_view())?
+    if has_sketch(ctx, id)? {
+        let preview = android.widget.ImageView.new(ctx)?
+        preview.set_image_bitmap(load_sketch(ctx, id)?)?
+        preview.set_adjust_view_bounds(true)?
+        add(ctx, body, preview.as_view())?
+    }
     add(ctx, body, label(ctx, "saved when you leave", 16.0f32, 0xFF8A3A44u32)?.as_view())?
     present(act, body)?
 }
@@ -371,7 +657,7 @@ priv fn save(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni 
     if p.get_string("t$id", "")? != t || p.get_string("b$id", "")? != b { touch(ctx, id)? }
     put_str(ctx, "t$id", t)?
     put_str(ctx, "b$id", b)?
-    if t.len() == 0 && b.len() == 0 { put_int(ctx, "s$id", 0i32)? }
+    if t.len() == 0 && b.len() == 0 && !has_sketch(ctx, id)? { put_int(ctx, "s$id", 0i32)? }
 }
 
 priv fn create(ctx: android.content.Context) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -416,6 +702,7 @@ priv fn trash(ctx: android.content.Context) needs { ns.android.runtime.Jni } fai
         } else if st < 0i32 { put_int(ctx, "s$k", 0i32)? }
         k -= 1i32
     }
+    put_int(ctx, "fused", 0i32)?
     put_int(ctx, "trash", 1i32)?
     clear_picks(ctx)?
 }
@@ -430,6 +717,8 @@ pub struct Hold {
 pub fn Hold.on_long_click(me: Hold, _view: android.view_.View) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     if me.act.upgrade()? is .Some(raw) {
         let act = android.app.Activity.from_raw(raw)
+        put_int(act.as_context(), "armed", me.id)?
+        if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).request_disallow_intercept_touch_event(true)? }
         pick(act, _view, me.id)?
     }
     true
@@ -865,7 +1154,7 @@ pub fn Blink.run(me: Blink) needs { ns.android.runtime.Jni } fails { ns.android.
     if me.view.upgrade()? is .Some(raw) {
         let v = android.widget.TextView.from_raw(raw)
         if v.is_attached_to_window()? {
-            v.set_text(if me.on { "> BLOOD_NOTES█" } else { "> BLOOD_NOTES " })?
+            v.set_text(if me.on { "> BLOOD_NOTES_" } else { "> BLOOD_NOTES " })?
             let _ = v.post_delayed(Blink { view: v.downgrade()?, on: !me.on }.into_java()?, 500i64)?
         }
     }
@@ -978,6 +1267,20 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             refresh_widget(ctx)?
             show_settings(act)?
         }
+        if a == 24i32 {
+            save(act, id)?
+            put_int(ctx, "s$id", if prefs(ctx)?.get_int("s$id", 0i32)? == 2i32 { 2i32 } else { 1i32 })?
+            show_draw(act, id)?
+        }
+        if a == 25i32 {
+            save_drawing(act)?
+            show_editor(act, prefs(ctx)?.get_int("open", 0i32)?)?
+        }
+        if a == 26i32 {
+            let open = prefs(ctx)?.get_int("open", 0i32)?
+            let _ = java.io.File.new(sketch_path(ctx, open)?)?.delete()?
+            show_draw(act, open)?
+        }
         if a == 6i32 { show_list(act, field(act, 100i32)?)? }
         if a == 7i32 {
             let p = prefs(ctx)?
@@ -988,6 +1291,9 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
                     touch(ctx, k)? }
                 k -= 1i32
             }
+            let fused = p.get_int("fused", 0i32)?
+            if fused > 0i32 { put_str(ctx, "b$fused", p.get_string("ub", "")?)? }
+            put_int(ctx, "fused", 0i32)?
             put_int(ctx, "trash", 0i32)?
             show_list(act, "")?
         }
@@ -1017,7 +1323,10 @@ pub fn MainActivity.on_back_pressed(mut act: MainActivity, this: android.app.Act
     let _ = act
     let ctx = this.as_context()
     let open = prefs(ctx)?.get_int("open", 0i32)?
-    if shown(this, 107i32)? {
+    if shown(this, 109i32)? {
+        save_drawing(this)?
+        show_editor(this, open)?
+    } else if shown(this, 107i32)? {
         show_list(this, "")?
     } else if shown(this, 101i32)? {
         save(this, open)?
@@ -1035,5 +1344,6 @@ pub fn MainActivity.on_pause(mut act: MainActivity, this: android.app.Activity) 
     MainActivity.super_on_pause(this)?
     let open = prefs(this.as_context())?.get_int("open", 0i32)?
     if open > 0i32 && shown(this, 101i32)? { save(this, open)? }
+    save_drawing(this)?
     refresh_widget(this.as_context())?
 }
