@@ -5,7 +5,9 @@ namespace hello_blood
 
 priv fn color(c: u32) -> i32 { c.to_i32() }
 
-priv fn theme(ctx: android.content.Context) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } { prefs(ctx)?.get_int("theme", 0i32)? }
+priv fn theme(ctx: android.content.Context) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } { let t = prefs(ctx)?.get_int("theme", 0i32)?
+    if t == 1i32 || t == 4i32 { 0i32 } else if t == 7i32 { 3i32 } else { t }
+}
 
 priv fn pick3(t: i32, a: u32, b: u32, c: u32) -> u32 { if t == 1i32 { a } else if t == 2i32 { b } else { c } }
 
@@ -117,7 +119,7 @@ priv fn button(act: android.app.Activity, text: str, action: i32, id: i32) -> an
     let v = label(ctx, text, 19.0f32, 0xFFFFD6DAu32)?
     v.set_gravity(17i32)?
     let p = dp(ctx, 12.0f32)?
-    v.set_padding(p, p, p, p)?
+    v.set_padding(p, dp(ctx, 19.0f32)?, p, dp(ctx, 13.0f32)?)?
     v.set_background(box_bg(ctx, 0xFF4A0711u32, 0xFFE0122Eu32)?)?
     v.set_on_click_listener(Tap { act: act.downgrade()?, action, id }.into_java()?)?
     v
@@ -244,6 +246,8 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let next = p.get_int("next", 1i32)?
     let _ = query
     // pinned notes first, newest first
+    body.set_clip_children(false)?
+    body.set_clip_to_padding(false)?
     let want = 2i32
     let order = 0i64
     while want > 0i32 {
@@ -485,79 +489,57 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
     let p = prefs(ctx)?
     let paint = android.graphics.Paint.from_raw(me.paint.raw)
     let t = (android.os.SystemClock.uptime_millis()? - me.start).to_i32().to_f32() / 1000.0f32
-    let u = this.get_width()?.to_f32() / 100.0f32
-    let y = p.get_int("fb", 0i32)?.to_f32() - 0.6f32 * u
-    let left = p.get_int("fl", 0i32)?.to_f32() + 5.0f32 * u
-    let wide = p.get_int("fw", 0i32)?.to_f32() - 10.0f32 * u
-    paint.set_color(color(0xFFC8102Eu32))?
+    let w = this.get_width()?
+    let u = w / 100i32
+    let y = p.get_int("fb", 0i32)?
+    let left = p.get_int("fl", 0i32)? + 3i32 * u
+    let wide = p.get_int("fw", 0i32)? - 6i32 * u
     if me.splash {
         let n = 0i32
-        while n < 22i32 && t < 0.5f32 {
-            let side = (n % 7i32).to_f32() - 3.0f32
-            let x = left + wide * n.to_f32() / 21.0f32
-            canvas.draw_circle(x + side * t * 24.0f32 * u, y - t * (45.0f32 + (n % 4i32).to_f32() * 18.0f32) * u + t * t * 200.0f32 * u, (1.5f32 - t * 2.4f32) * u, paint)?
+        while n < 16i32 && t < 0.55f32 {
+            let side = ((n % 7i32) - 3i32).to_f32()
+            let x = left + wide * n / 15i32 + (side * t * 26.0f32 * u.to_f32()).to_i32()
+            let fly = ((t * t * 210.0f32 - t * (40.0f32 + (n % 4i32).to_f32() * 17.0f32)) * u.to_f32()).to_i32()
+            let r = ((2.6f32 - t * 3.6f32) * u.to_f32()).to_i32()
+            sprite(ctx, canvas, "bead", x - r, y + fly - r, x + r, y + fly + r)?
             n += 1i32
         }
     } else {
-        // wet lip hugging the bottom edge, sagging unevenly
-        let path = android.graphics.Path.new()?
-        path.move_to(left, y - 1.2f32 * u)?
-        path.line_to(left + wide, y - 1.2f32 * u)?
-        let k = 0i32
-        while k < 9i32 {
-            let w = wide / 9.0f32
-            let x = left + wide - w * k.to_f32()
-            let sag = 2.2f32 + wave(k.to_f32() * 0.37f32 + t * 0.35f32) * 1.3f32
-            path.quad_to(x - w * 0.5f32, y + sag * u, x - w, y + 0.5f32 * u)?
-            k += 1i32
-        }
-        path.close()?
-        canvas.draw_path(path, paint)?
         let n = 0i32
-        while n < 7i32 {
-            let x = left + wide * (n.to_f32() + 0.5f32 + wave(n.to_f32() * 0.31f32) * 0.22f32) / 7.0f32
-            let q = t * (0.4f32 + (n % 3i32).to_f32() * 0.11f32) + n.to_f32() * 0.37f32
-            let f = q - q.to_i32().to_f32()
-            let g = if f < 0.65f32 { f / 0.65f32 } else { 0.0f32 }
-            let len = (2.0f32 + g * g * (7.0f32 + (n % 4i32).to_f32() * 2.5f32)) * u
-            let bulb = (1.0f32 + g * 0.9f32) * u
-            let neck = bulb * (0.8f32 - g * 0.5f32)
-            paint.set_color(color(0xFFC8102Eu32))?
-            path.reset()?
-            path.move_to(x - 3.0f32 * u, y)?
-            path.cubic_to(x - neck, y + 1.0f32 * u, x - neck, y + len * 0.7f32, x - bulb, y + len)?
-            path.line_to(x + bulb, y + len)?
-            path.cubic_to(x + neck, y + len * 0.7f32, x + neck, y + 1.0f32 * u, x + 3.0f32 * u, y)?
-            path.close()?
-            canvas.draw_path(path, paint)?
-            canvas.draw_circle(x, y + len, bulb, paint)?
-            if f >= 0.65f32 {
-                let d = (f - 0.65f32) / 0.35f32
-                let fall = y + (10.0f32 + d * d * 34.0f32) * u
-                canvas.draw_circle(x, fall, (1.6f32 - d) * u, paint)?
-                canvas.draw_circle(x, fall - 1.5f32 * u, (0.9f32 - d * 0.6f32) * u, paint)?
-            }
-            paint.set_color(color(0xB0FF8A9Au32))?
-            canvas.draw_circle(x - bulb * 0.35f32, y + len - bulb * 0.3f32, bulb * 0.28f32, paint)?
+        while n < 5i32 {
+            let x = left + wide * (2i32 * n + 1i32) / 10i32 + ((n % 3i32) - 1i32) * 3i32 * u
+            let q = t * (0.45f32 + (n % 3i32).to_f32() * 0.12f32) + n.to_f32() * 0.37f32
+            let frame = ((q - q.to_i32().to_f32()) * 24.0f32).to_i32()
+            let half = (5i32 + n % 2i32) * u
+            sprite(ctx, canvas, "drip$frame", x - half, y - 2i32 * u, x + half, y - 2i32 * u + half * 16i32 / 3i32)?
             n += 1i32
         }
-        paint.set_color(color(0xFFC8102Eu32))?
-        let gap = p.get_int("gap", 0i32)?.to_f32()
-        if gap != 0.0f32 {
-            let from = p.get_int("fb", 0i32)?.to_f32() - p.get_int("half", 0i32)?.to_f32()
-            let far = if gap < 0.0f32 { 0.0f32 - gap } else { gap }
-            let pull = far / (far + 12.0f32 * u)
+        sprite(ctx, canvas, "goo", left - u, y - 3i32 * u, left + wide + u, y + 4i32 * u)?
+        let gap = p.get_int("gap", 0i32)?
+        if gap != 0i32 {
+            let from = y - p.get_int("half", 0i32)?
+            let far = (if gap < 0i32 { 0i32 - gap } else { gap }).to_f32()
+            let pull = far / (far + 12.0f32 * u.to_f32())
             let i = 0i32
-            while i <= 30i32 {
-                let r = i.to_f32() / 30.0f32
-                canvas.draw_circle(50.0f32 * u, from + gap * r, (6.0f32 - 20.8f32 * r * (1.0f32 - r) * pull) * u, paint)?
+            while i <= 18i32 {
+                let k = i.to_f32() / 18.0f32
+                let r = ((6.0f32 - 19.0f32 * k * (1.0f32 - k) * pull) * u.to_f32()).to_i32()
+                let cy = from + gap * i / 18i32
+                paint.set_color(color(0xFF6E0410u32))?
+                canvas.draw_circle(50.0f32 * u.to_f32(), cy.to_f32(), r.to_f32(), paint)?
                 i += 1i32
             }
-            paint.set_color(color(0x90FF8A9Au32))?
-            canvas.draw_circle(48.0f32 * u, from - 2.0f32 * u, 1.6f32 * u, paint)?
+            sprite(ctx, canvas, "bead", 50i32 * u - 7i32 * u, from - 7i32 * u, 50i32 * u + 7i32 * u, from + 7i32 * u)?
+            sprite(ctx, canvas, "bead", 50i32 * u - 7i32 * u, from + gap - 7i32 * u, 50i32 * u + 7i32 * u, from + gap + 7i32 * u)?
         }
     }
-    if !me.splash || t < 0.5f32 { this.post_invalidate_on_animation()? }
+    if !me.splash || t < 0.55f32 { this.post_invalidate_on_animation()? }
+}
+
+priv fn sprite(ctx: android.content.Context, canvas: android.graphics.Canvas, name: str, l: i32, t: i32, r: i32, b: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let d = ctx.get_drawable(art(ctx, name)?)?
+    d.set_bounds_int_int_int_int(l, t, r, b)?
+    d.draw(canvas)?
 }
 
 priv fn effect(act: android.app.Activity, splash: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -643,10 +625,26 @@ pub fn Drop.run(me: Drop) needs { ns.android.runtime.Jni } fails { ns.android.ru
         let act = android.app.Activity.from_raw(raw)
         if !shown(act, 1000i32 + me.id)? { return }
         if me.commit { drop_note(act, me.id, me.mid)? }
+        let fused = if me.commit { under(act, me.id, me.mid)? } else { 0i32 }
         remember(act)?
         show_list(act, "")?
         effect(act, true)?
+        if fused > 0i32 && shown(act, 1000i32 + fused)? {
+            let card = act.find_view_by_id(1000i32 + fused)?
+            card.set_scale_x(1.14f32)?
+            card.set_scale_y(0.86f32)?
+            swell(card, 1.0f32)?
+        }
     }
+}
+
+priv fn swell(v: android.view_.View, size: f32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let a = v.animate()?
+    let _ = a.scale_x(size)?
+    let _ = a.scale_y(size)?
+    let _ = a.set_duration(220i64)?
+    let _ = a.set_interpolator(android.view_.animation.OvershootInterpolator.new()?.as_time_interpolator())?
+    a.start()?
 }
 
 // Signed distance to the closest other card's middle, or 0 when none is near.
@@ -695,8 +693,9 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             me.moving = true
             clear_picks(ctx)?
             if shown(act, 103i32)? { act.find_view_by_id(103i32)?.set_visibility(8i32)? }
-            pane.set_elevation(30.0f32)?
-            pane.set_alpha(0.92f32)?
+            pane.set_translation_z(1.0f32)?
+            put_int(ctx, "tg", 0i32)?
+            pane.set_outline_provider(android.view_.ViewOutlineProvider.BOUNDS()?)?
             put_int(ctx, "gap", 0i32)?
             effect(act, false)?
         }
@@ -709,10 +708,15 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
         put_int(ctx, "fw", pane.get_width()?)?
         if action == 2i32 {
             pane.set_translation_y(dy)?
-            // shrinking means "let go to fuse"
-            let size = if under(act, me.id, mid)? > 0i32 { 0.88f32 } else { 1.03f32 }
-            pane.set_scale_x(size)?
-            pane.set_scale_y(size)?
+            // the pair breathe: the held note shrinks, the target swells
+            let target = under(act, me.id, mid)?
+            let before = prefs(ctx)?.get_int("tg", 0i32)?
+            if target != before {
+                if before > 0i32 && shown(act, 1000i32 + before)? { swell(act.find_view_by_id(1000i32 + before)?, 1.0f32)? }
+                if target > 0i32 { swell(act.find_view_by_id(1000i32 + target)?, 1.06f32)? }
+                swell(pane, if target > 0i32 { 0.86f32 } else { 1.02f32 })?
+                put_int(ctx, "tg", target)?
+            }
             put_int(ctx, "gap", nearest(act, me.id, mid)?)?
             put_int(ctx, "half", pane.get_height()? / 2i32)?
         }
@@ -739,6 +743,17 @@ priv fn filter(act: android.app.Activity, query: str) needs { ns.android.runtime
     }
 }
 
+priv fn vial(act: android.app.Activity, body: android.widget.LinearLayout, name: str, id: i32, now: i32, ink: u32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let mark = if id == now { "  ● ACTIVE" } else { "" }
+    let v = button(act, "$name$mark", 40i32 + id, 0i32)?
+    v.set_background(ctx.get_drawable(art(ctx, "swatch$id")?)?)?
+    v.set_text_color_int(color(ink))?
+    v.set_gravity(16i32)?
+    v.set_padding(dp(ctx, 22.0f32)?, dp(ctx, 22.0f32)?, dp(ctx, 90.0f32)?, dp(ctx, 18.0f32)?)?
+    add(ctx, body, v.as_view())?
+}
+
 priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
     let p = prefs(ctx)?
@@ -756,11 +771,11 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     add(ctx, body, bar.as_view())?
     add(ctx, body, label(ctx, "┌─[ BLOOD TYPE ]─────┐", 26.0f32, 0xFFE0122Eu32)?.as_view())?
     let t = theme(ctx)?
-    pair(act, body, if t == 0i32 { "▶ ARTERIAL" } else { "ARTERIAL" }, 20i32, if t == 1i32 { "▶ CLOT" } else { "CLOT" }, 21i32)?
-    pair(act, body, if t == 2i32 { "▶ MONO" } else { "MONO" }, 22i32, if t == 3i32 { "▶ BONE" } else { "BONE" }, 23i32)?
-    add(ctx, body, button(act, if t == 4i32 { "▶ DITHER" } else { "DITHER" }, 27i32, 0i32)?.as_view())?
-    pair(act, body, "VELVET", 28i32, "SERUM", 29i32)?
-    add(ctx, body, button(act, "PAPER CRIMSON", 33i32, 0i32)?.as_view())?
+    vial(act, body, "ARTERIAL", 0i32, t, 0xFFFFD6DAu32)?
+    vial(act, body, "VENOUS", 5i32, t, 0xFFF5EEF0u32)?
+    vial(act, body, "CLOT", 2i32, t, 0xFFEDEDEDu32)?
+    vial(act, body, "PLASMA", 6i32, t, 0xFFE8EAF6u32)?
+    vial(act, body, "BONE", 3i32, t, 0xFF23080Bu32)?
     add(ctx, body, label(ctx, "┌─[ WI-FI HOSTING ]──┐", 26.0f32, 0xFFE0122Eu32)?.as_view())?
     if hosting(ctx)? {
         let ip = p.get_string("ip", "")?
@@ -959,7 +974,7 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
     // slosh that calms down
     let calm = if t > 1.3f32 { 0.15f32 } else { 1.0f32 - t * 0.65f32 }
     let level = top + 38.0f32 * u
-    paint.set_color(color(0xFFC41230u32))?
+    paint.set_color(color(0xFF7E0512u32))?
     paint.set_style(android.graphics.Paint_Style.FILL()?)?
     path.reset()?
     path.move_to(cx - 20.0f32 * u, top + 62.0f32 * u)?
@@ -976,15 +991,6 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
     path.quad_to(cx - 20.0f32 * u, top + 75.0f32 * u, cx - 20.0f32 * u, top + 62.0f32 * u)?
     path.close()?
     canvas.draw_path(path, paint)?
-    // bubbles
-    paint.set_color(color(0xFFFF5A6Eu32))?
-    let b = 0i32
-    while b < 4i32 {
-        let p = t * 0.8f32 + b.to_f32() * 0.27f32
-        let f = p - p.to_i32().to_f32()
-        canvas.draw_circle(cx + (b.to_f32() * 9.0f32 - 14.0f32) * u, top + 74.0f32 * u - f * 30.0f32 * u, (1.0f32 + f) * u, paint)?
-        b += 1i32
-    }
     // bag outline with round caps, then the neck
     paint.set_color(color(0xFFFCE9ECu32))?
     paint.set_stroke_width(6.0f32 * u)?
@@ -1010,33 +1016,24 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
     paint.set_stroke_width(6.0f32 * u)?
     canvas.draw_line(cx - 7.0f32 * u, top + 9.0f32 * u, cx + 7.0f32 * u, top + 9.0f32 * u, paint)?
     canvas.draw_line(cx, low, cx, low + 7.0f32 * u, paint)?
-    // three stretching drops and their splashes
-    paint.set_color(color(0xFFE0122Eu32))?
-    let from = low + 12.0f32 * u
-    let floor = low + 48.0f32 * u
+    // fluid drops from the neck into a spreading pool
+    let ctx = this.get_context()?
+    let unit = u.to_i32()
+    let mouth = (low + 6.0f32 * u).to_i32()
+    let mid = cx.to_i32()
     let d = 0i32
     while d < 3i32 {
-        let age = t - 0.1f32 - d.to_f32() * 0.32f32
-        if age > 0.0f32 && age < 0.45f32 {
-            let f = age / 0.45f32
-            let y = from + (floor - from) * f * f
-            canvas.draw_circle(cx, y, 4.0f32 * u, paint)?
-            canvas.draw_circle(cx, y - 5.0f32 * u * f, 2.5f32 * u, paint)?
-            canvas.draw_circle(cx, y - 9.0f32 * u * f, 1.2f32 * u, paint)?
-        }
-        let hit = age - 0.45f32
-        if hit > 0.0f32 {
-            canvas.draw_line(cx - (4.0f32 + d.to_f32() * 4.0f32) * u, floor + 2.0f32 * u, cx + (4.0f32 + d.to_f32() * 4.0f32) * u, floor + 2.0f32 * u, paint)?
-            if hit < 0.3f32 {
-                let k = 0i32
-                while k < 6i32 {
-                    let side = k.to_f32() - 2.5f32
-                    canvas.draw_circle(cx + side * hit * 30.0f32 * u, floor - hit * 55.0f32 * u + hit * hit * 190.0f32 * u, 1.3f32 * u, paint)?
-                    k += 1i32
-                }
-            }
+        let age = t - 0.05f32 - d.to_f32() * 0.32f32
+        if age > 0.0f32 && age < 0.55f32 {
+            let frame = (age / 0.55f32 * 24.0f32).to_i32()
+            sprite(ctx, canvas, "drip$frame", mid - 9i32 * unit, mouth, mid + 9i32 * unit, mouth + 48i32 * unit)?
         }
         d += 1i32
+    }
+    if t > 0.5f32 {
+        let grown = if t > 1.4f32 { 1.0f32 } else { (t - 0.5f32) / 0.9f32 }
+        let half = ((10.0f32 + grown * 24.0f32) * u).to_i32()
+        sprite(ctx, canvas, "pool", mid - half, mouth + 40i32 * unit, mid + half, mouth + 40i32 * unit + half / 4i32)?
     }
     if t < 1.5f32 { this.post_invalidate_on_animation()? }
 }
@@ -1526,6 +1523,11 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
         if a == 32i32 { travel(act, 1i32)? }
         if a == 28i32 || a == 29i32 || a == 33i32 {
             put_int(ctx, "theme", if a == 28i32 { 5i32 } else if a == 29i32 { 6i32 } else { 7i32 })?
+            refresh_widget(ctx)?
+            show_settings(act)?
+        }
+        if a >= 40i32 {
+            put_int(ctx, "theme", a - 40i32)?
             refresh_widget(ctx)?
             show_settings(act)?
         }
