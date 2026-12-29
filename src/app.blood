@@ -116,10 +116,10 @@ priv fn input(ctx: android.content.Context, hint: str, value: str, size: f32, id
 
 priv fn button(act: android.app.Activity, text: str, action: i32, id: i32) -> android.widget.TextView needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
-    let v = label(ctx, text, 19.0f32, 0xFFFFD6DAu32)?
+    let v = label(ctx, text, 17.0f32, 0xFFFFD6DAu32)?
     v.set_gravity(17i32)?
     let p = dp(ctx, 12.0f32)?
-    v.set_padding(p, dp(ctx, 19.0f32)?, p, dp(ctx, 13.0f32)?)?
+    v.set_padding(p, dp(ctx, 15.0f32)?, p, dp(ctx, 10.0f32)?)?
     v.set_background(box_bg(ctx, 0xFF4A0711u32, 0xFFE0122Eu32)?)?
     v.set_on_click_listener(Tap { act: act.downgrade()?, action, id }.into_java()?)?
     v
@@ -176,6 +176,7 @@ priv fn pair(act: android.app.Activity, bar: android.widget.LinearLayout, a: str
     let row = android.widget.LinearLayout.new(ctx)?
     row.set_orientation(android.widget.LinearLayout.HORIZONTAL()?)?
     let l = android.widget.LinearLayout_LayoutParams.new_int_int_float(0i32, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?, 1.0f32)?
+    l.set_margins(dp(ctx, 3.0f32)?, 0i32, dp(ctx, 3.0f32)?, 0i32)?
     row.add_view_view_layout_params(button(act, a, x, 0i32)?.as_view(), l.as_layout_params())?
     row.add_view_view_layout_params(button(act, b, y, 0i32)?.as_view(), l.as_layout_params())?
     add(ctx, bar, row.as_view())?
@@ -189,21 +190,26 @@ priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails {
     bar.set_id(103i32)?
     pair(act, bar, "PIN / UNPIN", 11i32, "COPY", 12i32)?
     add(ctx, bar, button(act, "DUPLICATE", 8i32, 0i32)?.as_view())?
+    let tip = label(ctx, "PULL THE PLUNGER TO DELETE", 15.0f32, 0xFFFF9AA5u32)?
+    tip.set_gravity(17i32)?
+    add(ctx, bar, tip.as_view())?
     let rail = android.widget.FrameLayout.new(ctx)?
-    let hint = label(ctx, "SLIDE TO DELETE  >>>", 18.0f32, 0xFFFF9AA5u32)?
-    hint.set_gravity(17i32)?
-    hint.set_background(box_bg(ctx, 0xFF12060Au32, 0xFF5C0F1Bu32)?)?
-    let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, dp(ctx, 52.0f32)?, 17i32)?
-    rail.add_view_view_layout_params(hint.as_view(), full.as_layout_params())?
+    let needle = android.widget.ImageView.new(ctx)?
+    needle.set_image_resource(art(ctx, "syr_needle")?)?
+    let nl = android.widget.FrameLayout_LayoutParams.new_int_int_int(dp(ctx, 36.0f32)?, dp(ctx, 32.0f32)?, 19i32)?
+    rail.add_view_view_layout_params(needle.as_view(), nl.as_layout_params())?
     let slider = android.widget.SeekBar.new(ctx)?
     slider.set_max(100i32)?
-    slider.set_thumb(ctx.get_drawable(art(ctx, "thumb")?)?)?
-    slider.set_progress_drawable(ctx.get_drawable(art(ctx, "nothing")?)?)?
-    slider.set_padding(dp(ctx, 28.0f32)?, 0i32, dp(ctx, 28.0f32)?, 0i32)?
+    slider.set_progress_drawable(ctx.get_drawable(art(ctx, "syringe")?)?)?
+    slider.set_thumb(ctx.get_drawable(art(ctx, "syr_plunger")?)?)?
+    slider.set_split_track(false)?
+    slider.set_progress(0i32)?
+    slider.set_padding(dp(ctx, 15.0f32)?, 0i32, dp(ctx, 18.0f32)?, 0i32)?
     slider.set_on_seek_bar_change_listener(Confirm { act: act.downgrade()? }.into_java()?)?
-    rail.add_view_view_layout_params(slider.as_view(), full.as_layout_params())?
+    let sl = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, dp(ctx, 56.0f32)?, 19i32)?
+    sl.set_margins(dp(ctx, 36.0f32)?, 0i32, 0i32, 0i32)?
+    rail.add_view_view_layout_params(slider.as_view(), sl.as_layout_params())?
     add(ctx, bar, rail.as_view())?
-    add(ctx, bar, button(act, "DONE", 10i32, 0i32)?.as_view())?
     bar.set_visibility(if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })?
     let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?, 80i32)?
     act.add_content_view(bar.as_view(), lp.as_layout_params())?
@@ -226,7 +232,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let ctx = act.as_context()
     let p = prefs(ctx)?
     let body = page(ctx)?
-    let head = label(ctx, "> BLOOD_NOTES_", 40.0f32, 0xFFE0122Eu32)?
+    let head = label(ctx, "> BLOOD_NOTES_", 34.0f32, 0xFFE0122Eu32)?
     head.set_padding(0i32, dp(ctx, 14.0f32)?, 0i32, 0i32)?
     add(ctx, body, head.as_view())?
     let _ = head.post_delayed(Blink { view: head.downgrade()?, on: false }.into_java()?, 500i64)?
@@ -237,8 +243,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let search = input(ctx, "> search", q0, 20.0f32, 100i32)?
     search.add_text_changed_listener(Live { act: act.downgrade()? }.into_java()?)?
     add(ctx, body, search.as_view())?
-    add(ctx, body, button(act, "+ NEW NOTE", 1i32, 0i32)?.as_view())?
-    add(ctx, body, button(act, "SETTINGS", 13i32, 0i32)?.as_view())?
+    pair(act, body, "+ NEW NOTE", 1i32, "SETTINGS", 13i32)?
     if hosting(ctx)? { add(ctx, body, button(act, "SYNC NOW", 17i32, 0i32)?.as_view())? }
     if p.get_int("trash", 0i32)? > 0i32 {
         add(ctx, body, button(act, "UNDO DELETE", 7i32, 0i32)?.as_view())?
@@ -516,9 +521,9 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
         }
         let l = p.get_int("fl", 0i32)?
         let r = l + p.get_int("fw", 0i32)?
-        let cw = dp(ctx, 24.0f32)?
-        let top = y - dp(ctx, 24.0f32)?
-        let low = top + dp(ctx, 40.0f32)?
+        let cw = dp(ctx, 18.0f32)?
+        let top = y - dp(ctx, 18.0f32)?
+        let low = top + dp(ctx, 30.0f32)?
         sprite(ctx, canvas, "lipm", l + cw, top, r - cw, low)?
         sprite(ctx, canvas, "lipl", l, top, l + cw, low)?
         sprite(ctx, canvas, "lipr", r - cw, top, r, low)?
@@ -529,9 +534,10 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
             let pull = far / (far + 12.0f32 * u.to_f32())
             let step = (pull * 8.0f32).to_i32()
             let shape = if step > 7i32 { 7i32 } else { step }
-            let top = (if gap < 0i32 { from + gap } else { from }) - 8i32 * u
-            let low = (if gap < 0i32 { from } else { from + gap }) + 8i32 * u
-            sprite(ctx, canvas, "bridge$shape", 40i32 * u, top, 60i32 * u, low)?
+            let seam = from + gap / 2i32
+            let span = (far * 0.3f32).to_i32() + 6i32 * u
+            let mx = p.get_int("fl", 0i32)? + p.get_int("fw", 0i32)? / 2i32
+            sprite(ctx, canvas, "bridge$shape", mx - 9i32 * u, seam - span, mx + 9i32 * u, seam + span)?
         }
     }
     if !me.splash || t < 0.55f32 { this.post_invalidate_on_animation()? }
@@ -685,6 +691,9 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             me.from = y
             me.moving = false
             put_int(ctx, "armed", 0i32)?
+            let sy = if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).get_scroll_y()? } else { 0i32 }
+            put_int(ctx, "px", pane.get_left()? + event.get_x()?.to_i32())?
+            put_int(ctx, "py", pane.get_top()? + event.get_y()?.to_i32() - sy)?
             return false
         }
         if prefs(ctx)?.get_int("armed", 0i32)? != me.id { return false }
@@ -692,6 +701,7 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
         let far = dy > dp(ctx, 14.0f32)?.to_f32() || dy < 0.0f32 - dp(ctx, 14.0f32)?.to_f32()
         if action == 2i32 && !me.moving && far {
             me.moving = true
+            close_radial(act)?
             clear_picks(ctx)?
             if shown(act, 103i32)? { act.find_view_by_id(103i32)?.set_visibility(8i32)? }
             pane.set_translation_z(1.0f32)?
@@ -930,7 +940,7 @@ pub fn Hold.on_long_click(me: Hold, _view: android.view_.View) -> bool needs { n
         let act = android.app.Activity.from_raw(raw)
         put_int(act.as_context(), "armed", me.id)?
         if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).request_disallow_intercept_touch_event(true)? }
-        pick(act, _view, me.id)?
+        if prefs(act.as_context())?.get_int("nsel", 0i32)? > 0i32 { pick(act, _view, me.id)? } else { radial(act, me.id)? }
     }
     true
 }
@@ -1360,6 +1370,82 @@ pub fn Blink.run(me: Blink) needs { ns.android.runtime.Jni } fails { ns.android.
     }
 }
 
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Drain {
+    pub bar: ns.android.runtime.WeakRef,
+}
+
+pub fn Drain.run(me: Drain) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.bar.upgrade()? is .Some(raw) { android.widget.SeekBar.from_raw(raw).set_progress_int_boolean(0i32, true)? }
+}
+
+priv fn close_radial(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if shown(act, 111i32)? {
+        let v = act.find_view_by_id(111i32)?
+        v.set_visibility(8i32)?
+        v.set_id(-1i32)?
+    }
+}
+
+priv fn orb(act: android.app.Activity, root: android.widget.FrameLayout, name: str, action: i32, id: i32, cx: i32, cy: i32, dx: f32, dy: f32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let size = dp(ctx, 64.0f32)?
+    let v = label(ctx, name, 16.0f32, 0xFFFFD6DAu32)?
+    v.set_text_color_int(color(0xFFFFE4E8u32))?
+    v.set_gravity(17i32)?
+    v.set_padding(0i32, 0i32, 0i32, 0i32)?
+    v.set_background(ctx.get_drawable(art(ctx, "orb")?)?)?
+    v.set_on_click_listener(Tap { act: act.downgrade()?, action, id }.into_java()?)?
+    let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(size, size, 51i32)?
+    root.add_view_view_layout_params(v.as_view(), lp.as_layout_params())?
+    let x = (cx - size / 2i32).to_f32()
+    let y = (cy - size / 2i32).to_f32()
+    let reach = dp(ctx, 88.0f32)?.to_f32()
+    v.set_translation_x(x)?
+    v.set_translation_y(y)?
+    v.set_scale_x(0.2f32)?
+    v.set_scale_y(0.2f32)?
+    let a = v.animate()?
+    let _ = a.translation_x(x + dx * reach)?
+    let _ = a.translation_y(y + dy * reach)?
+    let _ = a.scale_x(1.0f32)?
+    let _ = a.scale_y(1.0f32)?
+    let _ = a.set_duration(260i64)?
+    let _ = a.set_interpolator(android.view_.animation.OvershootInterpolator.new()?.as_time_interpolator())?
+    a.start()?
+}
+
+priv fn radial(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let p = prefs(ctx)?
+    let edge = dp(ctx, 124.0f32)?
+    let list = act.find_view_by_id(99i32)?
+    let w = list.get_width()?
+    let h = list.get_height()?
+    let px = p.get_int("px", 0i32)?
+    let py = p.get_int("py", 0i32)?
+    let cx = if px < edge { edge } else if px > w - edge { w - edge } else { px }
+    let cy = if py < edge { edge } else if py > h - edge { h - edge } else { py }
+    let root = android.widget.FrameLayout.new(ctx)?
+    root.set_id(111i32)?
+    root.set_background_color(color(0xA6000000u32))?
+    root.set_on_click_listener(Tap { act: act.downgrade()?, action: 55i32, id }.into_java()?)?
+    let ring = android.widget.ImageView.new(ctx)?
+    ring.set_image_resource(art(ctx, "orbit")?)?
+    let d = dp(ctx, 176.0f32)?
+    let rl = android.widget.FrameLayout_LayoutParams.new_int_int_int(d, d, 51i32)?
+    rl.set_margins(cx - d / 2i32, cy - d / 2i32, 0i32, 0i32)?
+    root.add_view_view_layout_params(ring.as_view(), rl.as_layout_params())?
+    orb(act, root, "PIN", 50i32, id, cx, cy, 0.0f32, -1.0f32)?
+    orb(act, root, "COPY", 51i32, id, cx, cy, 0.95f32, -0.31f32)?
+    orb(act, root, "CLONE", 52i32, id, cx, cy, 0.59f32, 0.81f32)?
+    orb(act, root, "DELETE", 53i32, id, cx, cy, -0.59f32, 0.81f32)?
+    orb(act, root, "SELECT", 54i32, id, cx, cy, -0.95f32, -0.31f32)?
+    let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 51i32)?
+    act.add_content_view(root.as_view(), full.as_layout_params())?
+}
+
 @java.extend("android.widget.SeekBar.OnSeekBarChangeListener")
 @java.override(on_progress_changed, on_start_tracking_touch, on_stop_tracking_touch)
 pub struct Confirm {
@@ -1375,7 +1461,10 @@ pub fn Confirm.on_stop_tracking_touch(me: Confirm, bar: android.widget.SeekBar) 
     if me.act.upgrade()? is .Some(raw) {
         if bar.get_progress()? >= 92i32 {
             let _ = bar.post(Confirmed { act: android.app.Activity.from_raw(raw).downgrade()? }.into_java()?)?
-        } else { bar.set_progress(0i32)? }
+        } else {
+            // changing the bar here would re-enter this handler, so do it afterwards
+            let _ = bar.post(Drain { bar: bar.downgrade()? }.into_java()?)?
+        }
     }
 }
 
@@ -1533,6 +1622,18 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             refresh_widget(ctx)?
             show_settings(act)?
         }
+        if a >= 50i32 && a <= 55i32 {
+            close_radial(act)?
+            if a < 55i32 {
+                clear_picks(ctx)?
+                toggle(ctx, id)?
+                if a == 50i32 { bulk(act, 11i32)? }
+                if a == 51i32 { bulk(act, 12i32)? }
+                if a == 52i32 { bulk(act, 8i32)? }
+                // delete and select keep the note picked and show the bar with the syringe
+                if a >= 53i32 { show_list(act, "")? }
+            }
+        }
         if a == 6i32 { show_list(act, field(act, 100i32)?)? }
         if a == 7i32 {
             let p = prefs(ctx)?
@@ -1575,7 +1676,9 @@ pub fn MainActivity.on_back_pressed(mut act: MainActivity, this: android.app.Act
     let _ = act
     let ctx = this.as_context()
     let open = prefs(ctx)?.get_int("open", 0i32)?
-    if shown(this, 109i32)? {
+    if shown(this, 111i32)? {
+        close_radial(this)?
+    } else if shown(this, 109i32)? {
         save_drawing(this)?
         show_editor(this, open)?
     } else if shown(this, 107i32)? {
