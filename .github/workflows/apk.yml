@@ -70,8 +70,16 @@ jobs:
           ls -la host/examples/hello-blood-activity/src
           sed -n '395,415p' host/android-host/gradle/blood.gradle
           cd host/android-host
-          bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity -PbloodAppId=dev.blooddroid.notes "-PbloodAppLabel=Blood Notes" --stacktrace --console=plain
+          bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity -PbloodAppId=dev.blooddroid.notes "-PbloodAppLabel=Blood Notes" --stacktrace --console=plain 2>&1 | tee /tmp/gradle.log
       - uses: actions/upload-artifact@v4
         with:
           name: pure-blood-apk
           path: host/android-host/app/build/outputs/apk/debug/app-debug.apk
+      - name: Print Blood compiler error
+        if: failure()
+        shell: bash
+        run: |
+          echo "=== blood.gradle 390..430 ==="
+          nl -ba host/android-host/gradle/blood.gradle | sed -n '390,430p' || true
+          echo "=== matching error lines ==="
+          grep -nE "error:|Error:|FAILED|bloodc|native_shim|app\.blood|undefined|expected|cannot|mismatch|panic" /tmp/gradle.log | tail -n 80 || true
