@@ -66,8 +66,10 @@ jobs:
       - name: Assemble debug APK
         shell: bash
         run: |
+          blood --version
+          ls -la ../examples/hello-blood-activity/src
           cd host/android-host
-          bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity -PbloodAppId=dev.blooddroid.notes "-PbloodAppLabel=Blood Notes" --stacktrace --info
+          bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity -PbloodAppId=dev.blooddroid.notes "-PbloodAppLabel=Blood Notes" --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: pure-blood-apk
