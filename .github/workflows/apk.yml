@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           cd host/android-host
-          bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity -PbloodAppId=dev.blooddroid.notes "-PbloodAppLabel=Blood Notes"
+          bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity -PbloodAppId=dev.blooddroid.notes "-PbloodAppLabel=Blood Notes" --stacktrace --info
       - uses: actions/upload-artifact@v4
         with:
           name: pure-blood-apk
