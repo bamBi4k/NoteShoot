@@ -22,43 +22,47 @@ jobs:
           if [ -f native_shim.blood ]; then
             cp native_shim.blood host/examples/hello-blood-activity/src/native_shim.blood
           fi
-          mkdir -p host/android-host/app/src/main/assets
+          RES_ROOT="host/android-host/app/src/main/res"
+          mkdir -p "$RES_ROOT/drawable" "$RES_ROOT/xml" "host/android-host/app/src/main/assets"
           if [ -d res ]; then
-            cp -r res/. host/android-host/app/src/main/res/
+            cp -r res/. "$RES_ROOT/"
           elif [ -f folders-update.zip ]; then
-            python3 -c 'import zipfile, shutil, os; zf=zipfile.ZipFile("folders-update.zip"); [ (os.makedirs(os.path.join("host/android-host/app/src/main", n), exist_ok=True) if n.endswith("/") else (os.makedirs(os.path.dirname(os.path.join("host/android-host/app/src/main", n)), exist_ok=True), shutil.copyfileobj(zf.open(n), open(os.path.join("host/android-host/app/src/main", n), "wb"))) ) for n in zf.namelist() if n.startswith("res/") ]'
+            mkdir -p /tmp/folders-update
+            unzip -q -o folders-update.zip -d /tmp/folders-update
+            FOUND_RES=$(find /tmp/folders-update -type d -name res | head -n 1)
+            if [ -n "$FOUND_RES" ]; then
+              cp -r "$FOUND_RES/." "$RES_ROOT/"
+            fi
+          fi
+          if [ ! -f "$RES_ROOT/drawable/app_icon.xml" ] && [ ! -f "$RES_ROOT/drawable/app_icon.png" ] && [ -f "$RES_ROOT/drawable/ic_blood_launcher.xml" ]; then
+            cp "$RES_ROOT/drawable/ic_blood_launcher.xml" "$RES_ROOT/drawable/app_icon.xml"
+          fi
+          if [ ! -f "$RES_ROOT/drawable/app_icon.xml" ] && [ ! -f "$RES_ROOT/drawable/app_icon.png" ]; then
+            printf "%s\n" "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"108dp\" android:height=\"108dp\" android:viewportWidth=\"108\" android:viewportHeight=\"108\"><path android:fillColor=\"#8A0303\" android:pathData=\"M0,0h108v108h-108z\"/></vector>" > "$RES_ROOT/drawable/app_icon.xml"
+          fi
+          if [ ! -f "$RES_ROOT/xml/widget_info.xml" ]; then
+            printf "%s\n" "<appwidget-provider xmlns:android=\"http://schemas.android.com/apk/res/android\" android:minWidth=\"180dp\" android:minHeight=\"40dp\" android:updatePeriodMillis=\"0\" android:resizeMode=\"horizontal|vertical\" android:widgetCategory=\"home_screen\"/>" > "$RES_ROOT/xml/widget_info.xml"
           fi
           if [ -f assets/VT323.ttf ]; then
             cp assets/VT323.ttf host/android-host/app/src/main/assets/
-          elif [ -f host/android-host/app/src/main/res/font/vt323.ttf ]; then
-            cp host/android-host/app/src/main/res/font/vt323.ttf host/android-host/app/src/main/assets/VT323.ttf
+          elif [ -f "$RES_ROOT/font/vt323.ttf" ]; then
+            cp "$RES_ROOT/font/vt323.ttf" host/android-host/app/src/main/assets/VT323.ttf
           fi
-      RES_ROOT="host/android-host/app/src/main/res"
-      if [ -f folders-update.zip ]; then
-        python3 -c 'import zipfile, os; zf=zipfile.ZipFile("folders-update.zip"); [ (os.makedirs(os.path.join("host/android-host/app/src/main", n[n.find("res/"):]), exist_ok=True) if n.endswith("/") else (os.makedirs(os.path.dirname(os.path.join("host/android-host/app/src/main", n[n.find("res/"):])), exist_ok=True), open(os.path.join("host/android-host/app/src/main", n[n.find("res/"):]), "wb").write(zf.open(n).read())) ) for n in zf.namelist() if "res/" in n ]'
-      fi
-      mkdir -p "$RES_ROOT/drawable" "$RES_ROOT/xml"
-      if [ ! -f "$RES_ROOT/drawable/app_icon.xml" ] && [ ! -f "$RES_ROOT/drawable/app_icon.png" ] && [ -f "$RES_ROOT/drawable/ic_blood_launcher.xml" ]; then
-        cp "$RES_ROOT/drawable/ic_blood_launcher.xml" "$RES_ROOT/drawable/app_icon.xml"
-      fi
-      if [ ! -f "$RES_ROOT/drawable/app_icon.xml" ] && [ ! -f "$RES_ROOT/drawable/app_icon.png" ]; then
-        printf '%s\n' '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#8A0303" android:pathData="M0,0h108v108h-108z"/></vector>' > "$RES_ROOT/drawable/app_icon.xml"
-      fi
-      if [ ! -f "$RES_ROOT/xml/widget_info.xml" ]; then
-        printf '%s\n' '<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="180dp" android:minHeight="40dp" android:updatePeriodMillis="0" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>' > "$RES_ROOT/xml/widget_info.xml"
-      fi
-          sed -i "s|@drawable/ic_blood_launcher|@drawable/app_icon|g" host/android-host/app/src/main/AndroidManifest.xml
-          sed -i 's|</application>|<receiver android:name="com.tns.gen.android.appwidget.AppWidgetProvider_NotesWidget" android:exported="false" android:label="Blood Notes"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/></receiver></application>|' host/android-host/app/src/main/AndroidManifest.xml
-          grep -q "permission.INTERNET" host/android-host/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' host/android-host/app/src/main/AndroidManifest.xml
-          sed -i -E 's/versionCode .*/versionCode 25/; s/versionName .*/versionName "0.0.25"/' host/android-host/app/build.gradle
+          MANIFEST="host/android-host/app/src/main/AndroidManifest.xml"
+          sed -i "s|@drawable/ic_blood_launcher|@drawable/app_icon|g" "$MANIFEST"
+          grep -q "permission.INTERNET" "$MANIFEST" || sed -i "s|<application|<uses-permission android:name=\"android.permission.INTERNET\"/><application|" "$MANIFEST"
+          grep -q "AppWidgetProvider_NotesWidget" "$MANIFEST" || sed -i "s|</application>|<receiver android:name=\"com.tns.gen.android.appwidget.AppWidgetProvider_NotesWidget\" android:exported=\"false\" android:label=\"Blood Notes\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\"/></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/widget_info\"/></receiver></application>|" "$MANIFEST"
+          sed -i -E "s/versionCode .*/versionCode 25/; s/versionName .*/versionName \"0.0.25\"/" host/android-host/app/build.gradle
           mkdir -p ~/.android
           if [ -f debug.keystore ]; then
             cp debug.keystore ~/.android/debug.keystore
           fi
           curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
-          sh install.sh --version 0.0.25
+          sh install.sh --version 0.0.23
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-          set +o pipefail; (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-35" "ndk;27.3.13750724" > /dev/null; set -o pipefail
+          set +o pipefail
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-35" "ndk;27.3.13750724" > /dev/null
+          set -o pipefail
       - name: Assemble debug APK
         shell: bash
         run: |
