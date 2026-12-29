@@ -514,23 +514,24 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
             sprite(ctx, canvas, "drip$frame", x - half, y - 2i32 * u, x + half, y - 2i32 * u + half * 16i32 / 3i32)?
             n += 1i32
         }
-        sprite(ctx, canvas, "goo", left - u, y - 3i32 * u, left + wide + u, y + 4i32 * u)?
+        let l = p.get_int("fl", 0i32)?
+        let r = l + p.get_int("fw", 0i32)?
+        let cw = dp(ctx, 24.0f32)?
+        let top = y - dp(ctx, 24.0f32)?
+        let low = top + dp(ctx, 40.0f32)?
+        sprite(ctx, canvas, "lipm", l + cw, top, r - cw, low)?
+        sprite(ctx, canvas, "lipl", l, top, l + cw, low)?
+        sprite(ctx, canvas, "lipr", r - cw, top, r, low)?
         let gap = p.get_int("gap", 0i32)?
         if gap != 0i32 {
             let from = y - p.get_int("half", 0i32)?
             let far = (if gap < 0i32 { 0i32 - gap } else { gap }).to_f32()
             let pull = far / (far + 12.0f32 * u.to_f32())
-            let i = 0i32
-            while i <= 18i32 {
-                let k = i.to_f32() / 18.0f32
-                let r = ((6.0f32 - 19.0f32 * k * (1.0f32 - k) * pull) * u.to_f32()).to_i32()
-                let cy = from + gap * i / 18i32
-                paint.set_color(color(0xFF6E0410u32))?
-                canvas.draw_circle(50.0f32 * u.to_f32(), cy.to_f32(), r.to_f32(), paint)?
-                i += 1i32
-            }
-            sprite(ctx, canvas, "bead", 50i32 * u - 7i32 * u, from - 7i32 * u, 50i32 * u + 7i32 * u, from + 7i32 * u)?
-            sprite(ctx, canvas, "bead", 50i32 * u - 7i32 * u, from + gap - 7i32 * u, 50i32 * u + 7i32 * u, from + gap + 7i32 * u)?
+            let step = (pull * 8.0f32).to_i32()
+            let shape = if step > 7i32 { 7i32 } else { step }
+            let top = (if gap < 0i32 { from + gap } else { from }) - 8i32 * u
+            let low = (if gap < 0i32 { from } else { from + gap }) + 8i32 * u
+            sprite(ctx, canvas, "bridge$shape", 40i32 * u, top, 60i32 * u, low)?
         }
     }
     if !me.splash || t < 0.55f32 { this.post_invalidate_on_animation()? }
@@ -745,12 +746,13 @@ priv fn filter(act: android.app.Activity, query: str) needs { ns.android.runtime
 
 priv fn vial(act: android.app.Activity, body: android.widget.LinearLayout, name: str, id: i32, now: i32, ink: u32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
-    let mark = if id == now { "  ● ACTIVE" } else { "" }
+    let mark = if id == now { "  [ACTIVE]" } else { "" }
     let v = button(act, "$name$mark", 40i32 + id, 0i32)?
     v.set_background(ctx.get_drawable(art(ctx, "swatch$id")?)?)?
     v.set_text_color_int(color(ink))?
     v.set_gravity(16i32)?
-    v.set_padding(dp(ctx, 22.0f32)?, dp(ctx, 22.0f32)?, dp(ctx, 90.0f32)?, dp(ctx, 18.0f32)?)?
+    v.set_padding(dp(ctx, 22.0f32)?, dp(ctx, 22.0f32)?, dp(ctx, 82.0f32)?, dp(ctx, 22.0f32)?)?
+    v.set_min_height(dp(ctx, 68.0f32)?)?
     add(ctx, body, v.as_view())?
 }
 
