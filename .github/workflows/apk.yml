@@ -44,7 +44,7 @@ jobs:
           curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
           sh install.sh --version 0.0.23
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;27.3.13750724" > /dev/null
+          set +o pipefail; (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-35" "ndk;27.3.13750724" > /dev/null; set -o pipefail
       - name: Assemble debug APK
         shell: bash
         run: |
