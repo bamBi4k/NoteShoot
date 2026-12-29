@@ -1,0 +1,140 @@
+namespace native
+
+@derive(Copy)
+pub struct Color { pub rgba: u32 }
+
+pub fn rgb(hex: u32) -> Color {
+    Color { rgba: hex }
+}
+
+pub fn rgba(r: u8, g: u8, b: u8, a: f32) -> Color {
+    // Pack RGBA into u32: AARRGGBB (Native expects ARGB)
+    let val = ((a * 255.0).to_u32() << 24) | (r.to_u32() << 16) | (g.to_u32() << 8) | b.to_u32()
+    Color { rgba: val }
+}
+
+@derive(Copy)
+pub enum FontWeight {
+    Regular,
+    Medium,
+    Semibold,
+    Bold,
+}
+
+pub struct Style {
+    pub flex: f64 = 0.0,
+    pub height: f64 = 0.0,
+    pub padding: f64 = 0.0,
+    pub padding_top: f64 = 0.0,
+    pub padding_bottom: f64 = 0.0,
+    pub gap: f64 = 0.0,
+    pub radius: f64 = 0.0,
+    pub font_size: f64 = 0.0,
+    pub opacity: f64 = 1.0,
+    pub press_opacity: f64 = 1.0,
+    pub weight: FontWeight = .Regular,
+    pub color: Color = rgb(0x111111),
+    pub background: Color = rgb(0x00000000),
+    pub border_width: f64 = 0.0,
+    pub border_color: Color = rgb(0x00000000),
+    pub press_background: Color = rgb(0x00000000),
+}
+
+@derive(Copy)
+pub struct Env {
+    pub dark: bool = false,
+    pub bottom: f64 = 0.0,
+    pub keyboard: f64 = 0.0,
+}
+
+pub struct Choice<M> {
+    pub label: str,
+    pub msg: M,
+    pub cancel: bool = false,
+    pub danger: bool = false,
+}
+
+pub struct Field {
+    pub placeholder: str,
+    pub multiline: bool = false,
+    pub tint: Color,
+}
+
+@derive(Copy)
+pub struct Screen {
+    pub title: str,
+    pub right: str = "",
+    pub tint: Color,
+}
+
+@derive(Copy)
+pub struct Response {
+    pub ok: bool = false,
+    pub body: str = "",
+}
+
+pub struct Cmds<M> {
+    pub last_key: str = "",
+}
+
+pub fn Cmds.play_sound<M>(_cmds: Cmds<M>, _name: str) {}
+
+@derive(Copy)
+pub struct View<M> {
+    pub env: Env,
+}
+
+pub fn view_clone<M>(v: View<M>) -> View<M> {
+    View { env: Env { dark: v.env.dark, bottom: v.env.bottom, keyboard: v.env.keyboard } }
+}
+
+pub fn cmd_save<M>(_cmds: Cmds<M>, _key: str, _payload: str) {}
+pub fn cmd_ask<M>(_cmds: Cmds<M>, _title: str, _message: str, _choices: Vec<Choice<M>>) {}
+pub fn view_ink<M>(_v: View<M>) -> Color { rgb(0x111111) }
+pub fn view_text<M>(_v: View<M>, _id: str, _text: str, _style: Style) {}
+pub fn view_lines<M>(_v: View<M>, _id: str, _text: str, _max_lines: u32, _style: Style) {}
+pub fn view_scroll<M>(_v: View<M>, _id: str, _style: Style, _body: View<M> -> ()) {}
+pub fn view_col<M>(_v: View<M>, _id: str, _style: Style, _body: View<M> -> ()) {}
+pub fn view_field<M>(_v: View<M>, _id: str, _value: str, _field: Field, _style: Style, _on_change: str -> M) {}
+pub fn view_stack<M>(_v: View<M>, _id: str, _body: View<M> -> ()) {}
+pub fn view_screen<M>(_v: View<M>, _id: str, _screen: Screen, _body: View<M> -> ()) {}
+pub fn view_on_press<M>(_v: View<M>, _msg: M) {}
+pub fn view_on_right<M>(_v: View<M>, _msg: M) {}
+pub fn view_on_back<M>(_v: View<M>, _msg: M) {}
+pub fn view_call<M>(_v: View<M>, _id: str, _domain: str, _op: str, _args: str, _cb: Response -> M) {}
+
+/// Determinate progress bar
+/// Clamped 0.0..=1.0, capsule track with subtle accent at 0.25 alpha,
+/// accent fill proportional to value, optional muted label
+pub fn View.progress_bar<Msg>(mut v: View<Msg>, key: str, value: f64, label: str, show_label: bool) {
+    let clamped = if value < 0.0 { 0.0 } else if value > 1.0 { 1.0 } else { value }
+    let pct_i64 = (clamped * 100.0).to_i64()
+
+    // Draw track (capsule shape) in subtle
+    let track_s = native.Style { radius: 4.0, background: native.rgb(0x2b323b), border_width: 0.0 }
+    let bar_s = native.Style { radius: 4.0, background: native.rgb(0xe8605b), border_width: 0.0 }
+
+    // Track background - full capsule
+    native.view_col(v, "${key}_track", track_s) { v =>
+        native.view_space(v, "", native.Style { height: 8.0, width: 100.0, background: native.rgb(0x2b323b), radius: 4.0 })
+    }
+
+    // Fill portion - width proportional to value (capped at 100%)
+    let fill_width = if clamped > 0.0 { (clamped * 100.0).to_f64() } else { 0.0 }
+    native.view_col(v, "${key}_fill", bar_s) { v =>
+        native.view_space(v, "", native.Style { height: 8.0, width: fill_width, background: native.rgb(0xe8605b), radius: 4.0 })
+    }
+
+    // Optional label
+    if show_label {
+        native.view_text(v, "${key}_label",
+            "${pct_i64}%",
+            native.Style { font_size: 11.0, color: native.rgb(0x9a9fa6), opacity: 0.7 })
+    }
+}
+
+/// Skeleton placeholder placeholder
+/// Decorative: selected bg, 4.0 radius, 0.75 opacity
+pub fn View.skeleton<Msg>(mut v: View<Msg>, key: str, animate: bool) {
+    native.view_space(v, key, native.Style { height: 16.0, width: 60.0, background: native.rgb(0x232930), radius: 4.0, opacity: 0.75 })
+}

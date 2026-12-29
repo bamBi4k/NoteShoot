@@ -1,0 +1,226 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct Note { id: u64, title: str, body: str }
+
+@derive(std.Json)
+pub struct State {
+    notes: Vec<Note> = []
+    query: str = ""
+    open: u64 = 0
+    next: u64 = 1
+    ready: bool = false
+    audio_mute: bool = false
+}
+
+@derive(Eq)
+pub enum Msg {
+    Loaded(bool, str)
+    Search(str)
+    New
+    Open(u64)
+    Title(str)
+    Body(str)
+    Close
+    AskDelete
+    Delete
+    Keep
+}
+
+// Crimson Nocturne greyscale-dark-mode palette
+const BG: native.Color = native.rgb(0x080b0f)       // window & recessed/sunken track
+const SURFACE: native.Color = native.rgb(0x15191e)  // cards/panels
+const RAISED: native.Color = native.rgb(0x1d2126)  // overlays
+const SELECTED: native.Color = native.rgb(0x232930) // active/hover
+const BORDER: native.Color = native.rgb(0x2b323b)   // hairline border
+const SUBTLE: native.Color = native.rgba(43, 50, 59, 0.40)
+const TEXT: native.Color = native.rgb(0xdee2e7)
+const MUTED: native.Color = native.rgb(0x9a9fa6)
+const FAINT: native.Color = native.rgb(0x73787f)
+const ACCENT: native.Color = native.rgb(0xe8605b)   // primary focus / blood-effect tie-ins
+const ACCENT_SOFT: native.Color = native.rgba(232, 96, 91, 0.14) // 14% accent over surface
+const LINK: native.Color = native.rgb(0x93baed)
+const OK: native.Color = native.rgb(0x7ccd8e)
+const WARN: native.Color = native.rgb(0xe0ae57)
+const DANGER: native.Color = native.rgb(0xfb9890)
+
+// Old palette constants kept for backward compatibility references
+// const RED: native.Color = native.rgb(0xE0122E)
+// const DARK: native.Color = native.rgb(0x6E0715)
+// const BLACK: native.Color = native.rgb(0x070203)
+// const PANEL: native.Color = native.rgb(0x160507)
+// const PALE: native.Color = native.rgb(0xFF9AA5)
+
+priv fn State.keep(s: State, mut cmds: native.Cmds<Msg>) { native.cmd_save(cmds, "notes", std.json.encode(s.notes)) }
+
+priv fn State.index(s: State) -> i64 {
+    let i: i64 = 0
+    for n in s.notes {
+        if n.id == s.open { return i }
+        i += 1
+    }
+    -1
+}
+
+priv fn State.remove_open(mut s: State) {
+    let i = s.index()
+    if i >= 0 {
+        s.notes.remove(i.to_u64()) catch { _ => return }
+    }
+    s.open = 0
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Loaded(ok, body) => {
+            if ok { s.notes = std.json.decode<Vec<Note>>(body) catch { _ => [] } }
+            for n in s.notes {
+                if n.id >= s.next { s.next = n.id + 1 }
+            }
+            s.ready = true
+        }
+        Msg.Search(text) => { s.query = move text }
+        .New => {
+            if !s.ready { return }
+            s.notes.insert(0, Note { id: s.next, title: "", body: "" }) catch { _ => return }
+            s.open = s.next
+            s.next += 1
+        }
+        .Open(id) => { s.open = id }
+        Msg.Title(text) => {
+            let i = s.index()
+            if i < 0 { return }
+            s.notes[i.to_u64()].title = move text
+            s.keep(mut cmds)
+        }
+        Msg.Body(text) => {
+            let i = s.index()
+            if i < 0 { return }
+            s.notes[i.to_u64()].body = move text
+            s.keep(mut cmds)
+        }
+        .Close => {
+            let i = s.index()
+            if i >= 0 && s.notes[i.to_u64()].title.trim().len() == 0 && s.notes[i.to_u64()].body.trim().len() == 0 {
+                s.remove_open()
+                s.keep(mut cmds)
+            }
+            s.open = 0
+        }
+        .AskDelete => {
+            native.cmd_ask(cmds, "Delete note?", "This can't be undone.", [
+                native.Choice { label: "Keep", msg: .Keep, cancel: true },
+                native.Choice { label: "Delete", msg: .Delete, danger: true },
+            ])
+        }
+        .Delete => {
+            s.remove_open()
+            s.keep(mut cmds)
+        }
+        .Keep => {}
+        .ToggleMute => {
+            s.audio_mute = !s.audio_mute
+        }
+    }
+}
+
+priv fn home(s: State, mut v: native.View<Msg>) {
+    let f = v.font("VT323")
+    native.view_scroll(v, "page", native.Style { padding: 16.0, gap: 10.0 }) { v =>
+        native.view_field(v, "search", s.query, native.Field { placeholder: "Search notes", tint: ACCENT }, native.Style { height: 48.0, background: BG, border_width: 1.0, border_color: BORDER, ..native.Style { font_size: 17.0 } }) { t => Msg.Search(t.clone()) }
+        if s.ready && s.notes.is_empty() {
+            native.view_text(v, "empty", "No notes yet. Tap New to write one.", native.Style { font_size: 17.0, padding_top: 24.0 })
+        }
+        let q = s.query.lower()
+        for n in s.notes {
+            if !n.title.lower().contains(q) && !n.body.lower().contains(q) { continue }
+            native.view_col(v, "${n.id}", native.Style { padding: 16.0, radius: 8.0, gap: 2.0, background: SURFACE, border_width: 1.0, border_color: BORDER, press_opacity: 0.6 }) { v =>
+                native.view_on_press(v, .Open(n.id))
+                let title = if n.title.len() == 0 { "Untitled" } else { n.title }
+                native.view_text(v, "title", title, native.Style { font_size: 18.0, weight: .Bold, color: TEXT })
+                native.view_lines(v, "body", n.body, 2, native.Style { font_size: 15.0, color: MUTED, opacity: 0.7 })
+            }
+        }
+    }
+}
+
+priv fn editor(s: State, i: u64, mut v: native.View<Msg>) {
+    native.view_col(v, "page", native.Style { flex: 1.0, padding: 16.0, gap: 8.0, padding_bottom: v.env.bottom + v.env.keyboard + 12.0 }) { v =>
+        native.view_field(v, "title", s.notes[i].title, native.Field { placeholder: "Title", tint: ACCENT }, native.Style { height: 56.0, font_size: 24.0, weight: .Bold, border_width: 1.0, border_color: BORDER, background: BG, ..native.Style { height: 56.0 } }) { t => Msg.Title(t.clone()) }
+        native.view_field(v, "body", s.notes[i].body, native.Field { placeholder: "Write your note", multiline: true, tint: MUTED }, native.Style { flex: 1.0, border_width: 1.0, border_color: BORDER, background: BG, ..native.Style { height: 56.0 } }) { t => Msg.Body(t.clone()) }
+    }
+}
+
+// Helper: styled button with consistent padding/radius
+priv fn styled_button(mut v: native.View<Msg>, key: str, label: str, msg: Msg, accent: native.Color, bg: native.Color, hover: native.Color) {
+    let f = v.font("VT323")
+    let s = native.Style { padding_x: 12.0, padding_y: 8.0, border_width: 1.0, border_color: BORDER, background: bg, press_background: hover, radius: 6.0, font_size: 17.0, color: TEXT, opacity: 0.9 }
+    v.button(key, label, move msg, s)
+}
+
+priv fn action_button(mut v: native.View<Msg>, key: str, label: str, msg: Msg) {
+    // Default: secondary flat button
+    styled_button(v, key, label, msg, ACCENT, SURFACE, SELECTED)
+}
+
+priv fn primary_button(mut v: native.View<Msg>, key: str, label: str, msg: Msg) {
+    // Primary accent button
+    let f = v.font("VT323")
+    let s = native.Style { padding_x: 12.0, padding_y: 8.0, border_width: 1.0, border_color: ACCENT, background: ACCENT_SOFT, press_background: ACCENT, radius: 6.0, font_size: 17.0, color: ACCENT, opacity: 0.95 }
+    v.button(key, label, move msg, s)
+}
+
+priv fn danger_button(mut v: native.View<Msg>, key: str, label: str, msg: Msg) {
+    // Destructive danger button
+    let f = v.font("VT323")
+    let s = native.Style { padding_x: 12.0, padding_y: 8.0, border_width: 1.0, border_color: DANGER, background: native.rgba(251, 152, 144, 0.1), press_background: DANGER, radius: 6.0, font_size: 17.0, color: DANGER, opacity: 0.9 }
+    v.button(key, label, move msg, s)
+}
+
+// Theme preview card
+priv fn theme_swatch(mut v: native.View<Msg>, key: str, c: native.Color, label: str) {
+    let s = native.Style { radius: 4.0, background: c, border_width: 1.0, border_color: BORDER }
+    native.view_col(v, key, s) { v => native.view_space(v, "", native.Style { width: 40.0, height: 20.0, radius: 4.0 }) }
+    native.view_text(v, "label", label, native.Style { font_size: 11.0, color: MUTED, padding_top: 4.0 })
+}
+
+priv fn draw_theme_preview(mut v: native.View<Msg>, s: State) {
+    // Show color swatches for the new palette and mute toggle
+    native.view_col(v, "swatches", native.Style { gap: 8.0, padding: 12.0 }) { v =>
+        v.row("mute_toggle", native.Style { gap: 8.0 }) { v =>
+            let label = if s.audio_mute { "Unmute" } else { "Mute" }
+            action_button(v, "toggle", label, .ToggleMute)
+        }
+        native.view_col(v, "swatches_grid", native.Style { gap: 8.0, padding: 12.0 }) { v =>
+            theme_swatch(v, "sw_bg", BG, "bg")
+            theme_swatch(v, "sw_surface", SURFACE, "surface")
+            theme_swatch(v, "sw_raised", RAISED, "raised")
+            theme_swatch(v, "sw_selected", SELECTED, "selected")
+            theme_swatch(v, "sw_border", BORDER, "border")
+            theme_swatch(v, "sw_accent", ACCENT, "accent")
+            theme_swatch(v, "sw_link", LINK, "link")
+            theme_swatch(v, "sw_ok", OK, "ok")
+            theme_swatch(v, "sw_warn", WARN, "warn")
+            theme_swatch(v, "sw_danger", DANGER, "danger")
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.stack("nav") { v =>
+        v.screen("home", native.Screen { title: "Blood Notes", right: "New", tint: ACCENT }) { v =>
+            native.view_on_right(v, .New)
+            let v_home = native.view_clone(v); home(s, mut v_home)
+            draw_theme_preview(v, s)
+        }
+        let i = s.index()
+        if i >= 0 {
+            v.screen("edit", native.Screen { title: "Note", right: "Delete", tint: ACCENT }) { v =>
+                native.view_on_back(v, .Close)
+                native.view_on_right(v, .AskDelete)
+                let v_edit = native.view_clone(v); editor(s, i.to_u64(), mut v_edit)
+            }
+        }
+    }
+    if !s.ready { native.view_call(v, "load", "storage", "get", "[\"notes\"]") { r => .Loaded(r.ok, r.body.clone()) } }
+}

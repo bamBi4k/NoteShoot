@@ -1,0 +1,64 @@
+name: pure-blood
+on: [push]
+jobs:
+build:
+runs-on: ubuntu-24.04
+steps:
+  - uses: actions/checkout@v4
+  - uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: 17
+  - run: |
+      git clone https://github.com/herefishyfish/nativescript-android-blood host
+      git -C host checkout 0a2fa64a20a83b5d65a56b7a63456dff9c00d338
+
+      cp main.blood host/examples/hello-blood-activity/src/app.blood
+      if [ -f native_shim.blood ]; then
+        cp native_shim.blood host/examples/hello-blood-activity/src/native_shim.blood
+      fi
+
+      mkdir -p host/android-host/app/src/main/assets
+      if [ -d res ]; then
+        cp -r res/. host/android-host/app/src/main/res/
+      elif [ -f folders-update.zip ]; then
+        python3 - <<'EOF'
+import zipfile, shutil, os
+with zipfile.ZipFile("folders-update.zip") as zf:
+for name in zf.namelist():
+    if name.startswith("res/"):
+        target = os.path.join("host/android-host/app/src/main", name)
+        if name.endswith("/"):
+            os.makedirs(target, exist_ok=True)
+        else:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with zf.open(name) as src, open(target, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+EOF
+      fi
+
+      if [ -f assets/VT323.ttf ]; then
+        cp assets/VT323.ttf host/android-host/app/src/main/assets/
+      elif [ -f host/android-host/app/src/main/res/font/vt323.ttf ]; then
+        cp host/android-host/app/src/main/res/font/vt323.ttf host/android-host/app/src/main/assets/VT323.ttf
+      fi
+
+      sed -i "s|@drawable/ic_blood_launcher|@drawable/app_icon|g" host/android-host/app/src/main/AndroidManifest.xml
+      sed -i 's|</application>|<receiver android:name="com.tns.gen.android.appwidget.AppWidgetProvider_NotesWidget" android:exported="false" android:label="Blood Notes"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/></receiver></application>|' host/android-host/app/src/main/AndroidManifest.xml
+      grep -q "permission.INTERNET" host/android-host/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' host/android-host/app/src/main/AndroidManifest.xml
+      sed -i -E 's/versionCode .*/versionCode 25/; s/versionName .*/versionName "0.0.25"/' host/android-host/app/build.gradle
+
+      mkdir -p ~/.android
+      if [ -f debug.keystore ]; then
+        cp debug.keystore ~/.android/debug.keystore
+      fi
+
+      curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+      sh install.sh --version 0.0.23
+      echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;27.3.13750724" > /dev/null
+  - run: cd host/android-host && bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity -PbloodAppId=dev.blooddroid.notes "-PbloodAppLabel=Blood Notes"
+  - uses: actions/upload-artifact@v4
+    with:
+      name: pure-blood-apk
+      path: host/android-host/app/build/outputs/apk/debug/app-debug.apk
