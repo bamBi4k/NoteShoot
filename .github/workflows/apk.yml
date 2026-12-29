@@ -33,6 +33,20 @@ jobs:
           elif [ -f host/android-host/app/src/main/res/font/vt323.ttf ]; then
             cp host/android-host/app/src/main/res/font/vt323.ttf host/android-host/app/src/main/assets/VT323.ttf
           fi
+      RES_ROOT="host/android-host/app/src/main/res"
+      if [ -f folders-update.zip ]; then
+        python3 -c 'import zipfile, os; zf=zipfile.ZipFile("folders-update.zip"); [ (os.makedirs(os.path.join("host/android-host/app/src/main", n[n.find("res/"):]), exist_ok=True) if n.endswith("/") else (os.makedirs(os.path.dirname(os.path.join("host/android-host/app/src/main", n[n.find("res/"):])), exist_ok=True), open(os.path.join("host/android-host/app/src/main", n[n.find("res/"):]), "wb").write(zf.open(n).read())) ) for n in zf.namelist() if "res/" in n ]'
+      fi
+      mkdir -p "$RES_ROOT/drawable" "$RES_ROOT/xml"
+      if [ ! -f "$RES_ROOT/drawable/app_icon.xml" ] && [ ! -f "$RES_ROOT/drawable/app_icon.png" ] && [ -f "$RES_ROOT/drawable/ic_blood_launcher.xml" ]; then
+        cp "$RES_ROOT/drawable/ic_blood_launcher.xml" "$RES_ROOT/drawable/app_icon.xml"
+      fi
+      if [ ! -f "$RES_ROOT/drawable/app_icon.xml" ] && [ ! -f "$RES_ROOT/drawable/app_icon.png" ]; then
+        printf '%s\n' '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#8A0303" android:pathData="M0,0h108v108h-108z"/></vector>' > "$RES_ROOT/drawable/app_icon.xml"
+      fi
+      if [ ! -f "$RES_ROOT/xml/widget_info.xml" ]; then
+        printf '%s\n' '<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="180dp" android:minHeight="40dp" android:updatePeriodMillis="0" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>' > "$RES_ROOT/xml/widget_info.xml"
+      fi
           sed -i "s|@drawable/ic_blood_launcher|@drawable/app_icon|g" host/android-host/app/src/main/AndroidManifest.xml
           sed -i 's|</application>|<receiver android:name="com.tns.gen.android.appwidget.AppWidgetProvider_NotesWidget" android:exported="false" android:label="Blood Notes"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/></receiver></application>|' host/android-host/app/src/main/AndroidManifest.xml
           grep -q "permission.INTERNET" host/android-host/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' host/android-host/app/src/main/AndroidManifest.xml
