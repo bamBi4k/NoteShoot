@@ -1,8 +1,10 @@
-Set-Location E:\bloodNotes
-
-$yml = @'
 name: pure-blood
-on: [push]
+
+on:
+push:
+branches:
+  - pure-blood
+
 jobs:
 build:
 runs-on: ubuntu-24.04
@@ -11,8 +13,10 @@ steps:
   - uses: actions/setup-java@v4
     with:
       distribution: temurin
-      java-version: 17
-  - run: |
+      java-version: "17"
+  - name: Stage Blood Notes and SDK
+    shell: bash
+    run: |
       set -e
       git clone https://github.com/herefishyfish/nativescript-android-blood host
       git -C host checkout 0a2fa64a20a83b5d65a56b7a63456dff9c00d338
@@ -49,12 +53,12 @@ steps:
       sh install.sh --version 0.0.23
       echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;27.3.13750724" > /dev/null
-  - run: cd host/android-host && bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity -PbloodAppId=dev.blooddroid.notes "-PbloodAppLabel=Blood Notes"
+  - name: Assemble debug APK
+    shell: bash
+    run: |
+      cd host/android-host
+      bash gradlew :app:assembleDebug -PbloodAppDir=examples/hello-blood-activity -PbloodPackage=hello_blood_activity -PbloodMainActivity=com.tns.gen.android.app.Activity_MainActivity -PbloodAppId=dev.blooddroid.notes "-PbloodAppLabel=Blood Notes"
   - uses: actions/upload-artifact@v4
     with:
       name: pure-blood-apk
       path: host/android-host/app/build/outputs/apk/debug/app-debug.apk
-'@
-
-$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-[System.IO.File]::WriteAllText("$PWD\.github\workflows\apk.yml", $yml.Replace("`r`n", "`n"), $utf8NoBom)
