@@ -1,3 +1,6 @@
+Set-Location E:\bloodNotes
+
+$yml = @'
 name: pure-blood
 on: [push]
 jobs:
@@ -10,6 +13,7 @@ steps:
       distribution: temurin
       java-version: 17
   - run: |
+      set -e
       git clone https://github.com/herefishyfish/nativescript-android-blood host
       git -C host checkout 0a2fa64a20a83b5d65a56b7a63456dff9c00d338
 
@@ -22,19 +26,7 @@ steps:
       if [ -d res ]; then
         cp -r res/. host/android-host/app/src/main/res/
       elif [ -f folders-update.zip ]; then
-        python3 - <<'EOF'
-import zipfile, shutil, os
-with zipfile.ZipFile("folders-update.zip") as zf:
-for name in zf.namelist():
-    if name.startswith("res/"):
-        target = os.path.join("host/android-host/app/src/main", name)
-        if name.endswith("/"):
-            os.makedirs(target, exist_ok=True)
-        else:
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            with zf.open(name) as src, open(target, "wb") as dst:
-                shutil.copyfileobj(src, dst)
-EOF
+        python3 -c 'import zipfile, shutil, os; zf=zipfile.ZipFile("folders-update.zip"); [ (os.makedirs(os.path.join("host/android-host/app/src/main", n), exist_ok=True) if n.endswith("/") else (os.makedirs(os.path.dirname(os.path.join("host/android-host/app/src/main", n)), exist_ok=True), shutil.copyfileobj(zf.open(n), open(os.path.join("host/android-host/app/src/main", n), "wb"))) ) for n in zf.namelist() if n.startswith("res/") ]'
       fi
 
       if [ -f assets/VT323.ttf ]; then
@@ -62,3 +54,7 @@ EOF
     with:
       name: pure-blood-apk
       path: host/android-host/app/build/outputs/apk/debug/app-debug.apk
+'@
+
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText("$PWD\.github\workflows\apk.yml", $yml.Replace("`r`n", "`n"), $utf8NoBom)
