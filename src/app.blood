@@ -6,7 +6,7 @@ namespace hello_blood
 priv fn color(c: u32) -> i32 { c.to_i32() }
 
 priv fn theme(ctx: android.content.Context) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } { let t = prefs(ctx)?.get_int("theme", 0i32)?
-    if t == 1i32 || t == 4i32 { 0i32 } else if t == 7i32 { 3i32 } else { t }
+    if t == 2i32 || t == 3i32 || t == 5i32 || t == 6i32 { t } else { 0i32 }
 }
 
 priv fn pick3(t: i32, a: u32, b: u32, c: u32) -> u32 { if t == 1i32 { a } else if t == 2i32 { b } else { c } }
@@ -253,13 +253,25 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     // pinned notes first, newest first
     body.set_clip_children(false)?
     body.set_clip_to_padding(false)?
+    let cur = p.get_int("cf", 0i32)?
+    let folders = p.get_int("fn", 0i32)?
+    folder_button(act, body, "ALL NOTES", 60i32, 0i32, cur == 0i32)?
+    let f = 1i32
+    while f <= folders {
+        folder_button(act, body, p.get_string("f$f", "")?, 60i32 + f, 0i32, cur == f)?
+        f += 1i32
+    }
+    if folders < 8i32 { add(ctx, body, button(act, "+ FOLDER", 57i32, 0i32)?.as_view())? }
+    let any = false
     let want = 2i32
     let order = 0i64
     while want > 0i32 {
         let prev = 9000000000000000000i64
         let id = after(ctx, want, prev)?
         while id > 0i32 {
-            if true {
+            if cur == 0i32 || p.get_int("fo$id", 0i32)? == cur {
+                any = true
+               
                 let t = p.get_string("t$id", "")?
                 let b = p.get_string("b$id", "")?
                 if true {
@@ -271,7 +283,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
                     card.set_max_lines(4i32)?
                     card.set_line_spacing(0.0f32, 1.1f32)?
                     card.set_id(1000i32 + id)?
-                    card.set_on_touch_listener(Drag { act: act.downgrade()?, id, from: 0.0f32, moving: false }.into_java()?)?
+                    card.set_on_touch_listener(Drag { act: act.downgrade()?, id, from: 0.0f32, moving: false, side: 0.0f32, swiping: false }.into_java()?)?
                     let pad = dp(ctx, 16.0f32)?
                     card.set_padding(pad, pad, pad, pad)?
                     card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, if want == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 })?)?
@@ -288,6 +300,14 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
         want -= 1i32
     }
     add(ctx, body, label(ctx, "\n\n\n\n", 22.0f32, 0u32)?.as_view())?
+    if !any {
+        let none = label(ctx, "+\nNothing here yet\nTap to write a note", 22.0f32, 0xFFFF9AA5u32)?
+        none.set_gravity(17i32)?
+        none.set_padding(0i32, dp(ctx, 34.0f32)?, 0i32, dp(ctx, 34.0f32)?)?
+        none.set_background(ctx.get_drawable(art(ctx, "empty")?)?)?
+        none.set_on_click_listener(Tap { act: act.downgrade()?, action: 1i32, id: 0i32 }.into_java()?)?
+        add(ctx, body, none.as_view())?
+    }
     present(act, body)?
     dock(act)?
     filter(act, q0)?
@@ -679,6 +699,8 @@ pub struct Drag {
     pub id: i32,
     pub from: f32,
     pub moving: bool,
+    pub side: f32,
+    pub swiping: bool,
 }
 
 pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view_.MotionEvent) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -689,6 +711,8 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
         let y = event.get_raw_y()?
         if action == 0i32 {
             me.from = y
+            me.side = event.get_raw_x()?
+            me.swiping = false
             me.moving = false
             put_int(ctx, "armed", 0i32)?
             let sy = if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).get_scroll_y()? } else { 0i32 }
@@ -696,7 +720,31 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             put_int(ctx, "py", pane.get_top()? + event.get_y()?.to_i32() - sy)?
             return false
         }
-        if prefs(ctx)?.get_int("armed", 0i32)? != me.id { return false }
+        if prefs(ctx)?.get_int("armed", 0i32)? != me.id {
+            let dx = event.get_raw_x()? - me.side
+            let ax = if dx < 0.0f32 { 0.0f32 - dx } else { dx }
+            let up = y - me.from
+            let ay = if up < 0.0f32 { 0.0f32 - up } else { up }
+            if action == 2i32 && !me.swiping && ax > dp(ctx, 22.0f32)?.to_f32() && ax > ay * 2.0f32 {
+                me.swiping = true
+                pane.cancel_long_press()?
+                pane.set_pressed(false)?
+                if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).request_disallow_intercept_touch_event(true)? }
+            }
+            if !me.swiping { return false }
+            if action == 2i32 { pane.set_translation_x(dx)? }
+            if action == 1i32 || action == 3i32 {
+                me.swiping = false
+                swell(pane, 1.0f32)?
+                let back = pane.animate()?
+                let _ = back.translation_x(0.0f32)?
+                back.start()?
+                if action == 1i32 && ax > pane.get_width()?.to_f32() * 0.3f32 {
+                    let _ = pane.post(Sheet { act: act.downgrade()?, id: me.id }.into_java()?)?
+                }
+            }
+            return true
+        }
         let dy = y - me.from
         let far = dy > dp(ctx, 14.0f32)?.to_f32() || dy < 0.0f32 - dp(ctx, 14.0f32)?.to_f32()
         if action == 2i32 && !me.moving && far {
@@ -885,6 +933,7 @@ priv fn create(ctx: android.content.Context) -> i32 needs { ns.android.runtime.J
     let id = prefs(ctx)?.get_int("next", 1i32)?
     put_int(ctx, "next", id + 1i32)?
     put_int(ctx, "s$id", 1i32)?
+    put_int(ctx, "fo$id", prefs(ctx)?.get_int("cf", 0i32)?)?
     id
 }
 
@@ -940,7 +989,7 @@ pub fn Hold.on_long_click(me: Hold, _view: android.view_.View) -> bool needs { n
         let act = android.app.Activity.from_raw(raw)
         put_int(act.as_context(), "armed", me.id)?
         if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).request_disallow_intercept_touch_event(true)? }
-        if prefs(act.as_context())?.get_int("nsel", 0i32)? > 0i32 { pick(act, _view, me.id)? } else { radial(act, me.id)? }
+        if prefs(act.as_context())?.get_int("nsel", 0i32)? > 0i32 { pick(act, _view, me.id)? } else { let _ = _view.post(Menu { act: act.downgrade()?, id: me.id }.into_java()?)? }
     }
     true
 }
@@ -1364,8 +1413,16 @@ pub fn Blink.run(me: Blink) needs { ns.android.runtime.Jni } fails { ns.android.
     if me.view.upgrade()? is .Some(raw) {
         let v = android.widget.TextView.from_raw(raw)
         if v.is_attached_to_window()? {
-            v.set_text(if me.on { "> BLOOD_NOTES_" } else { "> BLOOD_NOTES " })?
-            let _ = v.post_delayed(Blink { view: v.downgrade()?, on: !me.on }.into_java()?, 500i64)?
+            let step = android.os.SystemClock.uptime_millis()? / 160i64
+            let beat = (step % 72i64).to_i32()
+            let word = if beat < 24i32 { "BLOOD_NOTES" } else if beat < 48i32 { "KEEP_BLEEDING" } else { "SORT_AND_FUSE" }
+            let n = beat % 24i32 + 1i32
+            let len = word.len().to_i64().to_i32()
+            let cut = if n < len { n } else { len }
+            let shown = word[0..cut.to_u64()]
+            let caret = if step % 4i64 < 2i64 { "_" } else { " " }
+            v.set_text("> $shown$caret")?
+            let _ = v.post_delayed(Blink { view: v.downgrade()?, on: !me.on }.into_java()?, 160i64)?
         }
     }
 }
@@ -1437,13 +1494,104 @@ priv fn radial(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jn
     let rl = android.widget.FrameLayout_LayoutParams.new_int_int_int(d, d, 51i32)?
     rl.set_margins(cx - d / 2i32, cy - d / 2i32, 0i32, 0i32)?
     root.add_view_view_layout_params(ring.as_view(), rl.as_layout_params())?
+    let k = 0i32
+    while k < 2i32 {
+        let pulse = android.widget.ImageView.new(ctx)?
+        pulse.set_image_resource(art(ctx, "orbit")?)?
+        let c = dp(ctx, 72.0f32)?
+        let pl = android.widget.FrameLayout_LayoutParams.new_int_int_int(c, c, 51i32)?
+        pl.set_margins(cx - c / 2i32, cy - c / 2i32, 0i32, 0i32)?
+        root.add_view_view_layout_params(pulse.as_view(), pl.as_layout_params())?
+        let a = pulse.animate()?
+        let _ = a.scale_x(3.2f32)?
+        let _ = a.scale_y(3.2f32)?
+        let _ = a.alpha(0.0f32)?
+        let _ = a.set_duration(700i64)?
+        let _ = a.set_start_delay((k * 180i32).to_i64())?
+        a.start()?
+        k += 1i32
+    }
+    orb(act, root, "MOVE", 56i32, id, cx, cy, 0.0f32, 1.0f32)?
     orb(act, root, "PIN", 50i32, id, cx, cy, 0.0f32, -1.0f32)?
-    orb(act, root, "COPY", 51i32, id, cx, cy, 0.95f32, -0.31f32)?
-    orb(act, root, "CLONE", 52i32, id, cx, cy, 0.59f32, 0.81f32)?
-    orb(act, root, "DELETE", 53i32, id, cx, cy, -0.59f32, 0.81f32)?
-    orb(act, root, "SELECT", 54i32, id, cx, cy, -0.95f32, -0.31f32)?
+    orb(act, root, "COPY", 51i32, id, cx, cy, 0.87f32, -0.5f32)?
+    orb(act, root, "CLONE", 52i32, id, cx, cy, 0.87f32, 0.5f32)?
+    orb(act, root, "DELETE", 53i32, id, cx, cy, -0.87f32, 0.5f32)?
+    orb(act, root, "SELECT", 54i32, id, cx, cy, -0.87f32, -0.5f32)?
     let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 51i32)?
     act.add_content_view(root.as_view(), full.as_layout_params())?
+}
+
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Menu {
+    pub act: ns.android.runtime.WeakRef,
+    pub id: i32,
+}
+
+pub fn Menu.run(me: Menu) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        try { radial(act, me.id)? } catch {
+            _ => {
+                clear_picks(act.as_context())?
+                toggle(act.as_context(), me.id)?
+                show_list(act, "")?
+            }
+        }
+    }
+}
+
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Sheet {
+    pub act: ns.android.runtime.WeakRef,
+    pub id: i32,
+}
+
+pub fn Sheet.run(me: Sheet) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) { folder_sheet(android.app.Activity.from_raw(raw), me.id)? }
+}
+
+priv fn folder_button(act: android.app.Activity, parent: android.widget.LinearLayout, name: str, action: i32, id: i32, on: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let v = button(act, name, action, id)?
+    v.set_background(ctx.get_drawable(art(ctx, if on { "folder_on" } else { "folder" })?)?)?
+    v.set_text_color_int(color(0xFFFFE4E8u32))?
+    v.set_padding(dp(ctx, 16.0f32)?, dp(ctx, 20.0f32)?, dp(ctx, 16.0f32)?, dp(ctx, 10.0f32)?)?
+    add(ctx, parent, v.as_view())?
+}
+
+// Bottom sheet: pick where a swiped note goes.
+priv fn folder_sheet(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    close_radial(act)?
+    let ctx = act.as_context()
+    let p = prefs(ctx)?
+    let root = android.widget.FrameLayout.new(ctx)?
+    root.set_id(111i32)?
+    root.set_background_color(color(0xB0000000u32))?
+    root.set_on_click_listener(Tap { act: act.downgrade()?, action: 55i32, id }.into_java()?)?
+    let box = page(ctx)?
+    folder_button(act, box, "NO FOLDER", 70i32, id, false)?
+    let k = 1i32
+    while k <= p.get_int("fn", 0i32)? {
+        folder_button(act, box, p.get_string("f$k", "")?, 70i32 + k, id, p.get_int("fo$id", 0i32)? == k)?
+        k += 1i32
+    }
+    let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -2i32, 80i32)?
+    root.add_view_view_layout_params(box.as_view(), lp.as_layout_params())?
+    let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 51i32)?
+    act.add_content_view(root.as_view(), full.as_layout_params())?
+    rise(ctx, box.as_view(), 0i64)?
+}
+
+priv fn show_new_folder(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let body = page(ctx)?
+    body.set_id(112i32)?
+    add(ctx, body, button(act, "BACK", 14i32, 0i32)?.as_view())?
+    add(ctx, body, input(ctx, "folder name", "", 26.0f32, 113i32)?.as_view())?
+    add(ctx, body, button(act, "CREATE FOLDER", 58i32, 0i32)?.as_view())?
+    present(act, body)?
 }
 
 @java.extend("android.widget.SeekBar.OnSeekBarChangeListener")
@@ -1617,13 +1765,14 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             refresh_widget(ctx)?
             show_settings(act)?
         }
-        if a >= 40i32 {
+        if a >= 40i32 && a < 48i32 {
             put_int(ctx, "theme", a - 40i32)?
             refresh_widget(ctx)?
             show_settings(act)?
         }
-        if a >= 50i32 && a <= 55i32 {
+        if a >= 50i32 && a <= 56i32 {
             close_radial(act)?
+            if a == 56i32 { folder_sheet(act, id)? }
             if a < 55i32 {
                 clear_picks(ctx)?
                 toggle(ctx, id)?
@@ -1633,6 +1782,26 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
                 // delete and select keep the note picked and show the bar with the syringe
                 if a >= 53i32 { show_list(act, "")? }
             }
+        }
+        if a == 57i32 { show_new_folder(act)? }
+        if a == 58i32 {
+            let name = field(act, 113i32)?
+            if name.len() > 0 {
+                let n = prefs(ctx)?.get_int("fn", 0i32)? + 1i32
+                put_str(ctx, "f$n", name)?
+                put_int(ctx, "fn", n)?
+                put_int(ctx, "cf", n)?
+                show_list(act, "")?
+            }
+        }
+        if a >= 60i32 && a < 70i32 {
+            put_int(ctx, "cf", a - 60i32)?
+            show_list(act, "")?
+        }
+        if a >= 70i32 && a < 80i32 {
+            put_int(ctx, "fo$id", a - 70i32)?
+            touch(ctx, id)?
+            show_list(act, "")?
         }
         if a == 6i32 { show_list(act, field(act, 100i32)?)? }
         if a == 7i32 {
@@ -1676,7 +1845,9 @@ pub fn MainActivity.on_back_pressed(mut act: MainActivity, this: android.app.Act
     let _ = act
     let ctx = this.as_context()
     let open = prefs(ctx)?.get_int("open", 0i32)?
-    if shown(this, 111i32)? {
+    if shown(this, 112i32)? {
+        show_list(this, "")?
+    } else if shown(this, 111i32)? {
         close_radial(this)?
     } else if shown(this, 109i32)? {
         save_drawing(this)?
