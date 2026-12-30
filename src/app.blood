@@ -1626,7 +1626,6 @@ priv fn orb(act: android.app.Activity, root: android.widget.FrameLayout, name: s
     let ctx = act.as_context()
     let size = dp(ctx, 64.0f32)?
     let v = label(ctx, name, 16.0f32, 0xFFF4E9E8u32)?
-    v.set_id(3000i32 + k)?
     v.set_text_color_int(color(0xFFFFE4E8u32))?
     v.set_gravity(17i32)?
     v.set_padding(0i32, 0i32, 0i32, 0i32)?
@@ -1737,7 +1736,6 @@ priv fn chip(act: android.app.Activity, row: android.widget.LinearLayout, name: 
     let ctx = act.as_context()
     let k = action - 60i32
     let p = prefs(ctx)?
-    if k > 0i32 { v.set_id(3000i32 + k)? }
     let count = 0i32
     let id = p.get_int("next", 1i32)? - 1i32
     while id > 0i32 {
@@ -1747,6 +1745,7 @@ priv fn chip(act: android.app.Activity, row: android.widget.LinearLayout, name: 
     let fresh = action == 57i32
     let text = if fresh { "+\nnew folder" } else { "$name\n$count notes" }
     let v = label(ctx, text, 15.0f32, 0xFFF4E9E8u32)?
+    if k > 0i32 { v.set_id(3000i32 + k)? }
     v.set_text_color_int(color(0xFFFFE4E8u32))?
     v.set_max_lines(2i32)?
     v.set_gravity(if fresh { 17i32 } else { 83i32 })?
