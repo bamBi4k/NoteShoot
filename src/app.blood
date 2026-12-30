@@ -266,6 +266,18 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     top.add_view_view_layout_params(title.as_view(), grow.as_layout_params())?
     let gear = button(act, "SETTINGS", 13i32, 0i32)?
     gear.set_background(ctx.get_drawable(art(ctx, "ghost")?)?)?
+    title.set_max_lines(1i32)?
+    let _ = title.post_delayed(Flip { view: title.downgrade()?, n: 0i32, out: true }.into_java()?, 3200i64)?
+    let spk = android.widget.ImageView.new(ctx)?
+    spk.set_id(115i32)?
+    spk.set_image_resource(art(ctx, if p.get_int("mute", 0i32)? == 1i32 { "snd_off" } else { "snd_on" })?)?
+    let side = dp(ctx, 42.0f32)?
+    let pad = dp(ctx, 7.0f32)?
+    spk.set_padding(pad, pad, pad, pad)?
+    spk.set_content_description("Sound on or off")?
+    spk.set_on_click_listener(Tap { act: act.downgrade()?, action: 80i32, id: 0i32 }.into_java()?)?
+    let sl = android.widget.LinearLayout_LayoutParams.new_int_int(side, side)?
+    top.add_view_view_layout_params(spk.as_view(), sl.as_layout_params())?
     top.add_view(gear.as_view())?
     add(ctx, body, top.as_view())?
     let tag = label(ctx, "> _", 17.0f32, 0xFFFFB4A8u32)?
@@ -696,6 +708,8 @@ pub fn Drop.run(me: Drop) needs { ns.android.runtime.Jni } fails { ns.android.ru
             card.set_scale_x(1.14f32)?
             card.set_scale_y(0.86f32)?
             swell(card, 1.0f32)?
+            let which = if android.os.SystemClock.uptime_millis()? % 2i64 == 0i64 { "snd_merge1" } else { "snd_merge2" }
+            play(act.as_context(), which, card.downgrade()?, false)?
         }
     }
 }
@@ -1006,6 +1020,7 @@ priv fn trash(ctx: android.content.Context) needs { ns.android.runtime.Jni } fai
         k -= 1i32
     }
     put_int(ctx, "fused", 0i32)?
+    put_str(ctx, "uf", "")?
     put_int(ctx, "trash", 1i32)?
     clear_picks(ctx)?
 }
@@ -1159,12 +1174,7 @@ priv fn splash(act: android.app.Activity) needs { ns.android.runtime.Jni } fails
     }.into_java_context(ctx)?
     view.set_background_color(tone(ctx, 0xFF0A0D12u32)?)?
     act.set_content_view(view)?
-    try {
-        let audio = android.media.AudioManager.from_raw(ctx.get_system_service("audio")?.raw)
-        if audio.get_ringer_mode()? == 2i32 {
-            android.media.MediaPlayer.create(ctx, ctx.get_resources()?.get_identifier("drip", "raw", ctx.get_package_name()?)?)?.start()?
-        }
-    } catch { _ => {} }
+    play(ctx, "snd_launch", act.downgrade()?, false)?
     let _ = view.post_delayed(Splash { act: act.downgrade()? }.into_java()?, 1500i64)?
 }
 
@@ -1567,11 +1577,11 @@ priv fn radial(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jn
     ring.set_scale_x(0.3f32)?
     ring.set_scale_y(0.3f32)?
     swell(ring.as_view(), 1.0f32)?
-    orb(act, root, "MOVE", 56i32, id, cx, cy, 0.0f32, 1.0f32)?
+    orb(act, root, "MOVE", 56i32, id, cx, cy, -0.588f32, 0.809f32)?
     orb(act, root, "PIN", 50i32, id, cx, cy, 0.0f32, -1.0f32)?
-    orb(act, root, "COPY", 51i32, id, cx, cy, 0.87f32, -0.5f32)?
-    orb(act, root, "CLONE", 52i32, id, cx, cy, 0.87f32, 0.5f32)?
-    orb(act, root, "DELETE", 53i32, id, cx, cy, -0.87f32, 0.5f32)?
+    orb(act, root, "COPY", 51i32, id, cx, cy, 0.951f32, -0.309f32)?
+    orb(act, root, "CLONE", 52i32, id, cx, cy, 0.588f32, 0.809f32)?
+    orb(act, root, "DELETE", 53i32, id, cx, cy, -0.951f32, -0.309f32)?
     let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 51i32)?
     act.add_content_view(root.as_view(), full.as_layout_params())?
 }
@@ -1651,6 +1661,12 @@ priv fn chip(act: android.app.Activity, row: android.widget.LinearLayout, name: 
     }
 }
 
+priv fn sine(turn: f32) -> f32 {
+    let y = wave(turn)
+    let a = if y < 0.0f32 { 0.0f32 - y } else { y }
+    0.225f32 * (y * a - y) + y
+}
+
 // A second ring: one orb per folder around the finger.
 priv fn folder_sheet(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     close_radial(act)?
@@ -1672,7 +1688,7 @@ priv fn folder_sheet(act: android.app.Activity, id: i32) needs { ns.android.runt
     while k < n {
         let turn = k.to_f32() / n.to_f32()
         let name = if k == 0i32 { "none" } else { p.get_string("f$k", "")? }
-        orb(act, root, name, 70i32 + k, id, cx, cy, wave(turn * 1.0f32) * 1.35f32, 0.0f32 - wave(turn + 0.25f32) * 1.35f32)?
+        orb(act, root, name, 70i32 + k, id, cx, cy, sine(turn) * 1.35f32, 0.0f32 - sine(turn + 0.25f32) * 1.35f32)?
         k += 1i32
     }
     let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 51i32)?
@@ -1692,7 +1708,15 @@ priv fn drop_folder(ctx: android.content.Context, k: i32) needs { ns.android.run
         }
         id -= 1i32
     }
-    if any { trash(ctx)? }
+    let gone = p.get_string("f$k", "")?
+    let w = p.get_int("next", 1i32)? - 1i32
+    while w > 0i32 {
+        put_int(ctx, "wf$w", if p.get_int("fo$w", 0i32)? == k { 1i32 } else { 0i32 })?
+        w -= 1i32
+    }
+    if !any { clear_picks(ctx)? }
+    trash(ctx)?
+    put_str(ctx, "uf", gone)?
     id = p.get_int("next", 1i32)? - 1i32
     while id > 0i32 {
         let f = p.get_int("fo$id", 0i32)?
@@ -1742,7 +1766,10 @@ pub struct Confirm {
 
 pub fn Confirm.on_progress_changed(me: Confirm, _bar: android.widget.SeekBar, _p: i32, _user: bool) { let _ = me }
 
-pub fn Confirm.on_start_tracking_touch(me: Confirm, _bar: android.widget.SeekBar) { let _ = me }
+pub fn Confirm.on_start_tracking_touch(me: Confirm, bar: android.widget.SeekBar) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let _ = me
+    play(bar.get_context()?, "snd_syringe", bar.downgrade()?, true)?
+}
 
 // Only a full slide deletes; the rebuild waits until the touch is over.
 pub fn Confirm.on_stop_tracking_touch(me: Confirm, bar: android.widget.SeekBar) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -1770,6 +1797,102 @@ pub fn Confirmed.run(me: Confirmed) needs { ns.android.runtime.Jni } fails { ns.
         let k = prefs(ctx)?.get_int("kill", 0i32)?
         if k > 0i32 { drop_folder(ctx, k)? } else { trash(ctx)? }
         show_list(act, "")?
+    }
+}
+
+priv fn audible(ctx: android.content.Context) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if prefs(ctx)?.get_int("mute", 0i32)? == 1i32 { return false }
+    android.media.AudioManager.from_raw(ctx.get_system_service("audio")?.raw).get_ringer_mode()? == 2i32
+}
+
+priv fn later(job: java.lang.Runnable, ms: i64) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let _ = android.os.Handler.new_looper(android.os.Looper.get_main_looper()?)?.post_delayed(job, ms)?
+}
+
+priv fn play(ctx: android.content.Context, name: str, bar: ns.android.runtime.WeakRef, held: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if !audible(ctx)? { return }
+    try {
+        let res = ctx.get_resources()?.get_identifier(name, "raw", ctx.get_package_name()?)?
+        let player = android.media.MediaPlayer.create(ctx, res)?
+        player.set_volume_float_float(0.6f32, 0.6f32)?
+        player.start()?
+        let job = Sound { player: ns.android.runtime.Jni.new_global_ref(player.as_raw())?, bar, held, vol: 0.6f32, left: player.get_duration()? }.into_java()?
+        later(job, 40i64)?
+    } catch { _ => {} }
+}
+
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Sound {
+    pub player: ns.android.runtime.GlobalRef,
+    pub bar: ns.android.runtime.WeakRef,
+    pub held: bool,
+    pub vol: f32,
+    pub left: i32,
+}
+
+pub fn Sound.run(mut me: Sound) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let player = android.media.MediaPlayer.from_raw(me.player.raw)
+    me.left -= 40i32
+    // a held sound (the syringe) eases out as soon as the plunger is let go
+    let fade = prefs_free_pressed(me.bar, me.held)?
+    if fade || me.left < 160i32 { me.vol -= 0.09f32 }
+    if me.vol <= 0.0f32 || me.left <= 0i32 {
+        player.release()?
+    } else {
+        player.set_volume_float_float(me.vol, me.vol)?
+        later(Sound { player: ns.android.runtime.Jni.new_global_ref(me.player.raw)?, bar: me.bar, held: me.held, vol: me.vol, left: me.left }.into_java()?, 40i64)?
+    }
+}
+
+priv fn prefs_free_pressed(bar: ns.android.runtime.WeakRef, held: bool) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if !held { return false }
+    if bar.upgrade()? is .Some(raw) { return !android.view_.View.from_raw(raw).is_pressed()? }
+    true
+}
+
+// Two quick beats on the speaker icon.
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Beat {
+    pub view: ns.android.runtime.WeakRef,
+    pub n: i32,
+}
+
+pub fn Beat.run(me: Beat) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.view.upgrade()? is .Some(raw) {
+        let v = android.view_.View.from_raw(raw)
+        swell(v, if me.n % 2i32 == 0i32 { 1.35f32 } else { 1.0f32 })?
+        if me.n < 7i32 { later(Beat { view: v.downgrade()?, n: me.n + 1i32 }.into_java()?, if me.n % 4i32 == 3i32 { 420i64 } else { 170i64 })? }
+    }
+}
+
+// The title swaps phrases: the old one drips away, the new one drops in.
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Flip {
+    pub view: ns.android.runtime.WeakRef,
+    pub n: i32,
+    pub out: bool,
+}
+
+pub fn Flip.run(me: Flip) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.view.upgrade()? is .Some(raw) {
+        let v = android.widget.TextView.from_raw(raw)
+        if !v.is_attached_to_window()? { return }
+        let drop = dp(v.get_context()?, 16.0f32)?.to_f32()
+        let n = if me.out { me.n } else { (me.n + 1i32) % 4i32 }
+        if !me.out {
+            v.set_text(if n == 0i32 { "BLOOD NOTES" } else if n == 1i32 { "KEEP BLEEDING" } else if n == 2i32 { "INK RUNS RED" } else { "NEVER RUNS DRY" })?
+            v.set_text_color_int(tone(v.get_context()?, if n == 0i32 { 0xFFD7263Du32 } else { 0xFFFFB4A8u32 })?)?
+            v.set_translation_y(0.0f32 - drop)?
+        }
+        let a = v.animate()?
+        let _ = a.translation_y(if me.out { drop } else { 0.0f32 })?
+        let _ = a.alpha(if me.out { 0.0f32 } else { 1.0f32 })?
+        let _ = a.set_duration(260i64)?
+        a.start()?
+        let _ = v.post_delayed(Flip { view: v.downgrade()?, n, out: !me.out }.into_java()?, if me.out { 270i64 } else { 3200i64 })?
     }
 }
 
@@ -1947,6 +2070,23 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             touch(ctx, id)?
             show_list(act, "")?
         }
+        if a == 80i32 {
+            let muted = 1i32 - prefs(ctx)?.get_int("mute", 0i32)?
+            put_int(ctx, "mute", muted)?
+            if shown(act, 115i32)? {
+                let icon = android.widget.ImageView.from_raw(act.find_view_by_id(115i32)?.raw)
+                icon.set_image_resource(art(ctx, if muted == 1i32 { "snd_off" } else { "snd_on" })?)?
+                if muted == 1i32 {
+                    icon.set_rotation(-25.0f32)?
+                    let turn = icon.animate()?
+                    let _ = turn.rotation(0.0f32)?
+                    turn.start()?
+                } else {
+                    later(Beat { view: icon.downgrade()?, n: 0i32 }.into_java()?, 0i64)?
+                    play(ctx, "snd_heart", icon.downgrade()?, false)?
+                }
+            }
+        }
         if a == 6i32 { show_list(act, field(act, 100i32)?)? }
         if a == 7i32 {
             let p = prefs(ctx)?
@@ -1960,6 +2100,18 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             let fused = p.get_int("fused", 0i32)?
             if fused > 0i32 { put_str(ctx, "b$fused", p.get_string("ub", "")?)? }
             put_int(ctx, "fused", 0i32)?
+            let uf = p.get_string("uf", "")?
+            if uf.len() > 0 {
+                let back = p.get_int("fn", 0i32)? + 1i32
+                put_str(ctx, "f$back", uf)?
+                put_int(ctx, "fn", back)?
+                let w = p.get_int("next", 1i32)? - 1i32
+                while w > 0i32 {
+                    if p.get_int("wf$w", 0i32)? == 1i32 { put_int(ctx, "fo$w", back)? }
+                    w -= 1i32
+                }
+                put_str(ctx, "uf", "")?
+            }
             put_int(ctx, "trash", 0i32)?
             show_list(act, "")?
         }
