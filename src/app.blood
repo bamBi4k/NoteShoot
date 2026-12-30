@@ -60,16 +60,18 @@ priv fn prefs(ctx: android.content.Context) -> android.content.SharedPreferences
     ctx.get_shared_preferences("notes", 0i32)?
 }
 
-priv fn put_int(ctx: android.content.Context, key: str, v: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+priv fn put_int(ctx: android.content.Context, key: str, v: i32) -> () needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ed = prefs(ctx)?.edit()?
     let _ = ed.put_int(key, v)?
-    ed.apply()?
+    let _ = ed.apply()?
+    ()
 }
 
-priv fn put_str(ctx: android.content.Context, key: str, v: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+priv fn put_str(ctx: android.content.Context, key: str, v: str) -> () needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ed = prefs(ctx)?.edit()?
     let _ = ed.put_string(key, v)?
-    ed.apply()?
+    let _ = ed.apply()?
+    ()
 }
 
 priv fn art(ctx: android.content.Context, name: str) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -773,13 +775,14 @@ pub fn FolderCommit.run(me: FolderCommit) needs { ns.android.runtime.Jni } fails
     }
 }
 
-priv fn swell(v: android.view_.View, size: f32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+priv fn swell(v: android.view_.View, size: f32) -> () needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let a = v.animate()?
     let _ = a.scale_x(size)?
     let _ = a.scale_y(size)?
     let _ = a.set_duration(220i64)?
     let _ = a.set_interpolator(android.view_.animation.OvershootInterpolator.new()?.as_time_interpolator())?
     let _ = a.start()?
+    ()
 }
 
 // Signed distance to the closest other card's middle, or 0 when none is near.
@@ -818,6 +821,21 @@ priv fn folder_under(act: android.app.Activity, x: i32, y: i32) needs { ns.andro
         k += 1i32
     }
     0i32
+}
+
+// Keep folder-hover side effects out of Drag.on_touch's event-state expression.
+priv fn update_folder_hover(act: android.app.Activity, ctx: android.content.Context, folder: i32, previous: i32) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if folder == previous { return false }
+    if previous > 0i32 && shown(act, 3000i32 + previous)? {
+        let old_chip = act.find_view_by_id(3000i32 + previous)?
+        let _ = swell(old_chip, 1.0f32)?
+    }
+    if folder > 0i32 {
+        let new_chip = act.find_view_by_id(3000i32 + folder)?
+        let _ = swell(new_chip, 1.08f32)?
+    }
+    let _ = put_int(ctx, "ft", folder)?
+    true
 }
 
 @java.extend("android.view.View.OnTouchListener")
@@ -885,21 +903,11 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             put_int(ctx, "gap", nearest(act, me.id, mid)?)?
             put_int(ctx, "half", pane.get_height()? / 2i32)?
             let body_x = pane.get_left()? + event.get_x()?.to_i32()
-            let body_y = pane.get_top()? + event.get_y()?.to_i32() - scroll
+            let body_y = pane.get_top()? + event.get_y()?.to_i32()
             let folder = folder_under(act, body_x, body_y)?
             let previous = prefs(ctx)?.get_int("ft", 0i32)?
-            if folder != previous {
-                if previous > 0i32 && shown(act, 3000i32 + previous)? {
-                    let _ = swell(act.find_view_by_id(3000i32 + previous)?, 1.0f32)?
-                }
-                if folder > 0i32 {
-                    let _ = swell(act.find_view_by_id(3000i32 + folder)?, 1.08f32)?
-                }
-                let _ = put_int(ctx, "ft", folder)?
-                ()
-            } else {
-                ()
-            }
+            let _ = update_folder_hover(act, ctx, folder, previous)?
+            return true
         }
         if action == 1i32 || action == 3i32 {
             put_int(ctx, "armed", 0i32)?
