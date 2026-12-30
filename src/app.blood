@@ -1814,9 +1814,8 @@ priv fn play(ctx: android.content.Context, name: str, bar: ns.android.runtime.We
     try {
         let res = ctx.get_resources()?.get_identifier(name, "raw", ctx.get_package_name()?)?
         let player = android.media.MediaPlayer.create(ctx, res)?
-        player.set_volume_float_float(0.6f32, 0.6f32)?
         player.start()?
-        let job = Sound { player: ns.android.runtime.Jni.new_global_ref(player.as_raw())?, bar, held, vol: 0.6f32, left: player.get_duration()? }.into_java()?
+        let job = Sound { player: ns.android.runtime.Jni.new_global_ref(player.as_raw())?, bar, held, left: player.get_duration()? }.into_java()?
         later(job, 40i64)?
     } catch { _ => {} }
 }
@@ -1827,21 +1826,18 @@ pub struct Sound {
     pub player: ns.android.runtime.GlobalRef,
     pub bar: ns.android.runtime.WeakRef,
     pub held: bool,
-    pub vol: f32,
     pub left: i32,
 }
 
 pub fn Sound.run(mut me: Sound) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let player = android.media.MediaPlayer.from_raw(me.player.raw)
     me.left -= 40i32
-    // a held sound (the syringe) eases out as soon as the plunger is let go
+    // a held sound (the syringe) stops as soon as the plunger is let go
     let fade = prefs_free_pressed(me.bar, me.held)?
-    if fade || me.left < 160i32 { me.vol -= 0.09f32 }
-    if me.vol <= 0.0f32 || me.left <= 0i32 {
+    if fade || me.left <= 0i32 {
         player.release()?
     } else {
-        player.set_volume_float_float(me.vol, me.vol)?
-        later(Sound { player: ns.android.runtime.Jni.new_global_ref(me.player.raw)?, bar: me.bar, held: me.held, vol: me.vol, left: me.left }.into_java()?, 40i64)?
+        later(Sound { player: ns.android.runtime.Jni.new_global_ref(me.player.raw)?, bar: me.bar, held: me.held, left: me.left }.into_java()?, 40i64)?
     }
 }
 
