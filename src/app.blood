@@ -1875,12 +1875,22 @@ pub struct Sound {
 pub fn Sound.run(mut me: Sound) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let player = android.media.MediaPlayer.from_raw(me.player.raw)
     me.left -= 40i32
-    // a held sound (the syringe) stops as soon as the plunger is let go
-    let fade = prefs_free_pressed(me.bar, me.held)?
-    if fade || me.left <= 0i32 {
-        player.release()?
+    // A WeakRef is owned by its Runnable instance. Never copy `me.bar` into
+    // the next callback: releasing the old Runnable would invalidate the
+    // same JNI weak-global reference that the new Runnable still holds.
+    // Upgrade it and create a fresh weak reference for every callback hop.
+    if me.bar.upgrade()? is .Some(raw) {
+        let bar = android.view_.View.from_raw(raw)
+        // A held sound (the syringe) stops as soon as the plunger is let go.
+        let fade = me.held && !bar.is_pressed()?
+        if fade || me.left <= 0i32 {
+            player.release()?
+        } else {
+            let next_bar = bar.downgrade()?
+            later(Sound { player: ns.android.runtime.Jni.new_global_ref(me.player.raw)?, bar: next_bar, held: me.held, left: me.left }.into_java()?, 40i64)?
+        }
     } else {
-        later(Sound { player: ns.android.runtime.Jni.new_global_ref(me.player.raw)?, bar: me.bar, held: me.held, left: me.left }.into_java()?, 40i64)?
+        player.release()?
     }
 }
 

@@ -1,0 +1,11 @@
+Blood Notes 0.0.27
+
+Crash fix
+- Fixed ownership of the weak JNI reference passed between delayed sound callbacks.
+- Each Sound Runnable now upgrades its own weak reference and creates a fresh weak reference for the next callback instead of copying the same JNI weak-global handle into multiple Runnable instances.
+- Stops the sound callback cleanly if its target view/activity is no longer reachable.
+
+Validation
+- Source-level patch applied to Blood-Notes-0.0.26-resource-fix.zip.
+- ZIP integrity and resource-name uniqueness checked.
+- Android/Blood compilation and physical-device crash reproduction are not available in this environment; verify with the project build before installing.
