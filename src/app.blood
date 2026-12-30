@@ -895,8 +895,7 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
                 if folder > 0i32 {
                     swell(act.find_view_by_id(3000i32 + folder)?, 1.08f32)?
                 }
-                put_int(ctx, "ft", folder)?
-                ()
+                let _ = put_int(ctx, "ft", folder)?
             }
         }
         if action == 1i32 || action == 3i32 {
