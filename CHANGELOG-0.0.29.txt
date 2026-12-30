@@ -1,0 +1,9 @@
+Blood Notes 0.0.29
+
+- Added dark, high-contrast sound icons for the light Bone theme so the speaker remains visible on pale surfaces.
+- Removed horizontal swipe-to-folder. Notes can now be dragged onto a folder chip; the hovered folder responds and the note shrinks, fades, and flies diagonally into it before being reassigned.
+- Reduced the syringe sound volume slightly (to 78%); other sound levels are unchanged.
+- Stabilized the note-fusion goo: its ends are anchored to the two note centres, while the droplet bridge artwork animates in place instead of drifting around.
+- Kept the planned paper-tear deletion sound and note-rip animation for a future release.
+
+Validation: source and archive checks only. Blood compilation, Android build, and physical-device interaction/audio validation remain outstanding.

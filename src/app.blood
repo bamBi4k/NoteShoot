@@ -240,6 +240,12 @@ priv fn pick(act: android.app.Activity, card: android.view_.View, id: i32) needs
     }
 }
 
+priv fn sound_icon(ctx: android.content.Context, muted: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let t = theme(ctx)?
+    if t == 3i32 { return art(ctx, if muted { "snd_off_light" } else { "snd_on_light" }) }
+    art(ctx, if muted { "snd_off" } else { "snd_on" })
+}
+
 priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
     let p = prefs(ctx)?
@@ -257,7 +263,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let _ = title.post_delayed(Flip { view: title.downgrade()?, n: 0i32, out: true }.into_java()?, 3200i64)?
     let spk = android.widget.ImageView.new(ctx)?
     spk.set_id(115i32)?
-    spk.set_image_resource(art(ctx, if p.get_int("mute", 0i32)? == 1i32 { "snd_off" } else { "snd_on" })?)?
+    spk.set_image_resource(sound_icon(ctx, p.get_int("mute", 0i32)? == 1i32)?)?
     let side = dp(ctx, 42.0f32)?
     let pad = dp(ctx, 7.0f32)?
     spk.set_padding(pad, pad, pad, pad)?
@@ -287,6 +293,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     }
     if p.get_int("fn", 0i32)? < 8i32 { chip(act, chips, "+ folder", 57i32, false)? }
     let strip = android.widget.HorizontalScrollView.new(ctx)?
+    strip.set_id(98i32)?
     strip.set_horizontal_scroll_bar_enabled(false)?
     strip.add_view(chips.as_view())?
     add(ctx, body, strip.as_view())?
@@ -604,19 +611,16 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
         sprite(ctx, canvas, "lipr", r - cw, top, r, low)?
         let gap = p.get_int("gap", 0i32)?
         if gap != 0i32 {
+            // The two droplet ends are anchored to the dragged and hovered card centres.
+            // Only the bridge artwork frame changes over time; its endpoints never wander.
             let from = y - p.get_int("half", 0i32)?
-            let far = (if gap < 0i32 { 0i32 - gap } else { gap }).to_f32()
-            let pull = far / (far + 12.0f32 * u.to_f32())
-            let step = (pull * 8.0f32).to_i32()
-            let shape = if step > 7i32 { 7i32 } else { step }
-            let seam = from + gap / 2i32 + ((gap % 5i32) - 2i32) * u
-            let span = (far * 0.3f32).to_i32() + 6i32 * u
-            let mx = p.get_int("fl", 0i32)? + p.get_int("fw", 0i32)? / 2i32 + ((gap % 7i32) - 3i32) * u
-            let left_pull = (2i32 + (step % 4i32)) * u
-            let right_pull = (4i32 + ((step + 2i32) % 5i32)) * u
-            let top_span = span * (7i32 + step % 3i32) / 10i32
-            let bottom_span = span * (11i32 + (step + 1i32) % 3i32) / 10i32
-            sprite(ctx, canvas, "bridge$shape", mx - 9i32 * u - left_pull, seam - top_span, mx + 9i32 * u + right_pull, seam + bottom_span)?
+            let other = from + gap
+            let top = if from < other { from } else { other }
+            let bottom = if from < other { other } else { from }
+            let mx = p.get_int("fl", 0i32)? + p.get_int("fw", 0i32)? / 2i32
+            let phase = (t * 2.4f32).to_i32()
+            let shape = (((t * 2.4f32) - phase.to_f32()) * 8.0f32).to_i32()
+            sprite(ctx, canvas, "bridge$shape", mx - 9i32 * u, top - 7i32 * u, mx + 9i32 * u, bottom + 7i32 * u)?
         }
     }
     if !me.splash || t < 0.55f32 { this.post_invalidate_on_animation()? }
@@ -704,12 +708,34 @@ pub struct Drop {
     pub id: i32,
     pub mid: f32,
     pub commit: bool,
+    pub folder: i32,
 }
 
 pub fn Drop.run(me: Drop) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     if me.act.upgrade()? is .Some(raw) {
         let act = android.app.Activity.from_raw(raw)
         if !shown(act, 1000i32 + me.id)? { return }
+        if me.commit && me.folder > 0i32 && shown(act, 3000i32 + me.folder)? {
+            let ctx = act.as_context()
+            let card = act.find_view_by_id(1000i32 + me.id)?
+            let strip = act.find_view_by_id(98i32)?
+            let chip = act.find_view_by_id(3000i32 + me.folder)?
+            let scroll_x = android.widget.HorizontalScrollView.from_raw(strip.raw).get_scroll_x()?
+            let target_x = strip.get_left()? + chip.get_left()? - scroll_x + chip.get_width()? / 2i32
+            let target_y = strip.get_top()? + chip.get_top()? + chip.get_height()? / 2i32
+            let dx = (target_x - card.get_left()? - card.get_width()? / 2i32).to_f32()
+            let dy = (target_y - card.get_top()? - card.get_height()? / 2i32).to_f32() - card.get_translation_y()?
+            let fly = card.animate()?
+            let _ = fly.translation_x(dx)?
+            let _ = fly.translation_y(dy)?
+            let _ = fly.scale_x(0.08f32)?
+            let _ = fly.scale_y(0.08f32)?
+            let _ = fly.alpha(0.0f32)?
+            let _ = fly.set_duration(360i64)?
+            fly.start()?
+            later(FolderCommit { act: act.downgrade()?, id: me.id, folder: me.folder }.into_java()?, 380i64)?
+            return
+        }
         if me.commit { drop_note(act, me.id, me.mid)? }
         let fused = if me.commit { under(act, me.id, me.mid)? } else { 0i32 }
         remember(act)?
@@ -723,6 +749,27 @@ pub fn Drop.run(me: Drop) needs { ns.android.runtime.Jni } fails { ns.android.ru
             let which = if android.os.SystemClock.uptime_millis()? % 2i64 == 0i64 { "snd_merge1" } else { "snd_merge2" }
             play(act.as_context(), which, card.downgrade()?, false)?
         }
+    }
+}
+
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct FolderCommit {
+    pub act: ns.android.runtime.WeakRef,
+    pub id: i32,
+    pub folder: i32,
+}
+
+pub fn FolderCommit.run(me: FolderCommit) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        let ctx = act.as_context()
+        let id = me.id
+        put_int(ctx, "fo$id", me.folder)?
+        touch(ctx, id)?
+        put_int(ctx, "ft", 0i32)?
+        remember(act)?
+        show_list(act, "")?
     }
 }
 
@@ -753,6 +800,26 @@ priv fn nearest(act: android.app.Activity, drag: i32, mid: f32) -> i32 needs { n
     best
 }
 
+// Folder chip under the pointer, using coordinates in the scrolling note-list body.
+priv fn folder_under(act: android.app.Activity, x: i32, y: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if !shown(act, 98i32)? { return 0i32 }
+    let strip = act.find_view_by_id(98i32)?
+    let sy = strip.get_top()?
+    if y < sy || y > sy + strip.get_height()? { return 0i32 }
+    let sx = strip.get_left()? - android.widget.HorizontalScrollView.from_raw(strip.raw).get_scroll_x()?
+    let p = prefs(act.as_context())?
+    let k = 1i32
+    while k <= p.get_int("fn", 0i32)? {
+        if shown(act, 3000i32 + k)? {
+            let chip = act.find_view_by_id(3000i32 + k)?
+            let left = sx + chip.get_left()?
+            if x >= left && x <= left + chip.get_width()? { return k }
+        }
+        k += 1i32
+    }
+    0i32
+}
+
 @java.extend("android.view.View.OnTouchListener")
 @java.override(on_touch)
 pub struct Drag {
@@ -781,31 +848,9 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             put_int(ctx, "py", pane.get_top()? + event.get_y()?.to_i32() - sy)?
             return false
         }
-        if prefs(ctx)?.get_int("armed", 0i32)? != me.id {
-            let dx = event.get_raw_x()? - me.side
-            let ax = if dx < 0.0f32 { 0.0f32 - dx } else { dx }
-            let up = y - me.from
-            let ay = if up < 0.0f32 { 0.0f32 - up } else { up }
-            if action == 2i32 && !me.swiping && ax > dp(ctx, 22.0f32)?.to_f32() && ax > ay * 2.0f32 {
-                me.swiping = true
-                pane.cancel_long_press()?
-                pane.set_pressed(false)?
-                if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).request_disallow_intercept_touch_event(true)? }
-            }
-            if !me.swiping { return false }
-            if action == 2i32 { pane.set_translation_x(dx)? }
-            if action == 1i32 || action == 3i32 {
-                me.swiping = false
-                swell(pane, 1.0f32)?
-                let back = pane.animate()?
-                let _ = back.translation_x(0.0f32)?
-                back.start()?
-                if action == 1i32 && ax > pane.get_width()?.to_f32() * 0.3f32 {
-                    let _ = pane.post(Sheet { act: act.downgrade()?, id: me.id }.into_java()?)?
-                }
-            }
-            return true
-        }
+        // Horizontal swipe-to-folder has been removed. Folder assignment now uses
+        // the same deliberate vertical drag gesture as note sorting and fusion.
+        if prefs(ctx)?.get_int("armed", 0i32)? != me.id { return false }
         let dy = y - me.from
         let far = dy > dp(ctx, 14.0f32)?.to_f32() || dy < 0.0f32 - dp(ctx, 14.0f32)?.to_f32()
         if action == 2i32 && !me.moving && far {
@@ -839,10 +884,21 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             }
             put_int(ctx, "gap", nearest(act, me.id, mid)?)?
             put_int(ctx, "half", pane.get_height()? / 2i32)?
+            let body_x = pane.get_left()? + event.get_x()?.to_i32()
+            let body_y = pane.get_top()? + event.get_y()?.to_i32() - scroll
+            let folder = folder_under(act, body_x, body_y)?
+            let previous = prefs(ctx)?.get_int("ft", 0i32)?
+            if folder != previous {
+                if previous > 0i32 && shown(act, 3000i32 + previous)? { swell(act.find_view_by_id(3000i32 + previous)?, 1.0f32)? }
+                if folder > 0i32 { swell(act.find_view_by_id(3000i32 + folder)?, 1.08f32)? }
+                put_int(ctx, "ft", folder)?
+            }
         }
         if action == 1i32 || action == 3i32 {
             put_int(ctx, "armed", 0i32)?
-            let _ = pane.post(Drop { act: act.downgrade()?, id: me.id, mid, commit: action == 1i32 }.into_java()?)?
+            let folder = if action == 1i32 { prefs(ctx)?.get_int("ft", 0i32)? } else { 0i32 }
+            put_int(ctx, "ft", 0i32)?
+            let _ = pane.post(Drop { act: act.downgrade()?, id: me.id, mid, commit: action == 1i32, folder }.into_java()?)?
             me.moving = false
         }
         return true
@@ -904,7 +960,7 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     } else {
         add(ctx, body, button(act, "START HOSTING", 16i32, 0i32)?.as_view())?
     }
-    add(ctx, body, button(act, "ABOUT / LICENSE  ·  v0.0.26", 34i32, 0i32)?.as_view())?
+    add(ctx, body, button(act, "ABOUT / LICENSE  ·  v0.0.29", 34i32, 0i32)?.as_view())?
     present(act, body)?
 }
 
@@ -914,7 +970,7 @@ priv fn show_about(act: android.app.Activity) needs { ns.android.runtime.Jni } f
     body.set_id(107i32)?
     add(ctx, body, button(act, "< BACK", 14i32, 0i32)?.as_view())?
     add(ctx, body, label(ctx, "BLOOD NOTES", 34.0f32, 0xFFD7263Du32)?.as_view())?
-    add(ctx, body, label(ctx, "VERSION 0.0.26", 17.0f32, 0xFFFFB4A8u32)?.as_view())?
+    add(ctx, body, label(ctx, "VERSION 0.0.29", 17.0f32, 0xFFFFB4A8u32)?.as_view())?
     add(ctx, body, label(ctx, "A little vessel for big thoughts.\\nA quiet place to leave a mark.\\n\\nForged in code. Kept in ink.\\nMade with care by bamBi4k.", 21.0f32, 0xFFF4E9E8u32)?.as_view())?
     add(ctx, body, label(ctx, "OPEN SOURCE / MIT LICENSE", 19.0f32, 0xFFD7263Du32)?.as_view())?
     add(ctx, body, label(ctx, "Copyright (c) 2026 bamBi4k\\n\\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the Software), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\\n\\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\\n\\nTHE SOFTWARE IS PROVIDED AS IS, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.", 14.0f32, 0xFFFFB4A8u32)?.as_view())?
@@ -1570,6 +1626,7 @@ priv fn orb(act: android.app.Activity, root: android.widget.FrameLayout, name: s
     let ctx = act.as_context()
     let size = dp(ctx, 64.0f32)?
     let v = label(ctx, name, 16.0f32, 0xFFF4E9E8u32)?
+    v.set_id(3000i32 + k)?
     v.set_text_color_int(color(0xFFFFE4E8u32))?
     v.set_gravity(17i32)?
     v.set_padding(0i32, 0i32, 0i32, 0i32)?
@@ -1680,6 +1737,7 @@ priv fn chip(act: android.app.Activity, row: android.widget.LinearLayout, name: 
     let ctx = act.as_context()
     let k = action - 60i32
     let p = prefs(ctx)?
+    if k > 0i32 { v.set_id(3000i32 + k)? }
     let count = 0i32
     let id = p.get_int("next", 1i32)? - 1i32
     while id > 0i32 {
@@ -1865,6 +1923,7 @@ priv fn play(ctx: android.content.Context, name: str, bar: ns.android.runtime.We
         if res == 0i32 { return }
         let player = android.media.MediaPlayer.create(ctx, res)?
         if name == "snd_merge1" || name == "snd_merge2" { player.set_volume(0.28f32, 0.28f32)? }
+        if name == "snd_syringe" { player.set_volume(0.78f32, 0.78f32)? }
         player.start()?
         let job = Sound { player: ns.android.runtime.Jni.new_global_ref(player.as_raw())?, bar, held, left: player.get_duration()? }.into_java()?
         later(job, 40i64)?
@@ -2133,7 +2192,7 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             put_int(ctx, "mute", muted)?
             if shown(act, 115i32)? {
                 let icon = android.widget.ImageView.from_raw(act.find_view_by_id(115i32)?.raw)
-                icon.set_image_resource(art(ctx, if muted == 1i32 { "snd_off" } else { "snd_on" })?)?
+                icon.set_image_resource(sound_icon(ctx, muted == 1i32)?)?
                 if muted == 1i32 {
                     icon.set_rotation(-25.0f32)?
                     let turn = icon.animate()?
