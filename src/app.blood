@@ -184,15 +184,38 @@ priv fn pair(act: android.app.Activity, bar: android.widget.LinearLayout, a: str
 
 priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
-    let bar = page(ctx)?
-    bar.set_padding(dp(ctx, 16.0f32)?, dp(ctx, 10.0f32)?, dp(ctx, 16.0f32)?, dp(ctx, 20.0f32)?)?
-    bar.set_background_color(tone(ctx, 0xF510141Bu32)?)?
-    bar.set_id(103i32)?
-    pair(act, bar, "PIN / UNPIN", 11i32, "COPY", 12i32)?
-    add(ctx, bar, button(act, "DUPLICATE", 8i32, 0i32)?.as_view())?
+    let fab = label(ctx, "+", 40.0f32, 0xFFF4E9E8u32)?
+    fab.set_text_color_int(color(0xFFFFFFFFu32))?
+    fab.set_gravity(17i32)?
+    fab.set_padding(0i32, 0i32, 0i32, 0i32)?
+    fab.set_id(114i32)?
+    fab.set_background(ctx.get_drawable(art(ctx, "fab")?)?)?
+    fab.set_elevation(dp(ctx, 6.0f32)?.to_f32())?
+    fab.set_on_click_listener(Tap { act: act.downgrade()?, action: 1i32, id: 0i32 }.into_java()?)?
+    let size = dp(ctx, 62.0f32)?
+    let fl = android.widget.FrameLayout_LayoutParams.new_int_int_int(size, size, 85i32)?
+    fl.set_margins(0i32, 0i32, dp(ctx, 20.0f32)?, dp(ctx, 28.0f32)?)?
+    act.add_content_view(fab.as_view(), fl.as_layout_params())?
+}
+
+// The only confirmation: fill the syringe. Tapping outside cancels.
+priv fn confirm(act: android.app.Activity, title: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    close_radial(act)?
+    let ctx = act.as_context()
+    let root = android.widget.FrameLayout.new(ctx)?
+    root.set_id(111i32)?
+    root.set_background_color(color(0xC4000000u32))?
+    root.set_on_click_listener(Tap { act: act.downgrade()?, action: 55i32, id: 0i32 }.into_java()?)?
+    let holder = page(ctx)?
+    holder.set_padding(dp(ctx, 18.0f32)?, dp(ctx, 18.0f32)?, dp(ctx, 18.0f32)?, dp(ctx, 8.0f32)?)?
+    holder.set_background(box_bg(ctx, 0xD012161Eu32, 0xFFD7263Du32)?)?
+    holder.set_clickable(true)?
+    let head = label(ctx, title, 22.0f32, 0xFFF4E9E8u32)?
+    head.set_gravity(17i32)?
+    add(ctx, holder, head.as_view())?
     let tip = label(ctx, "FILL THE SYRINGE TO DELETE", 15.0f32, 0xFFFFB4A8u32)?
     tip.set_gravity(17i32)?
-    add(ctx, bar, tip.as_view())?
+    add(ctx, holder, tip.as_view())?
     let rail = android.widget.FrameLayout.new(ctx)?
     let needle = android.widget.ImageView.new(ctx)?
     needle.set_image_resource(art(ctx, "syr_needle")?)?
@@ -209,24 +232,15 @@ priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails {
     let sl = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, dp(ctx, 56.0f32)?, 19i32)?
     sl.set_margins(dp(ctx, 36.0f32)?, 0i32, 0i32, 0i32)?
     rail.add_view_view_layout_params(slider.as_view(), sl.as_layout_params())?
-    add(ctx, bar, rail.as_view())?
-    bar.set_visibility(if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })?
-    let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?, 80i32)?
-    act.add_content_view(bar.as_view(), lp.as_layout_params())?
-    let fab = label(ctx, "+", 40.0f32, 0xFFF4E9E8u32)?
-    fab.set_text_color_int(color(0xFFFFFFFFu32))?
-    fab.set_gravity(17i32)?
-    fab.set_padding(0i32, 0i32, 0i32, 0i32)?
-    fab.set_id(114i32)?
-    fab.set_background(ctx.get_drawable(art(ctx, "fab")?)?)?
-    fab.set_elevation(dp(ctx, 6.0f32)?.to_f32())?
-    fab.set_on_click_listener(Tap { act: act.downgrade()?, action: 1i32, id: 0i32 }.into_java()?)?
-    fab.set_visibility(if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { 8i32 } else { 0i32 })?
-    let size = dp(ctx, 62.0f32)?
-    let fl = android.widget.FrameLayout_LayoutParams.new_int_int_int(size, size, 85i32)?
-    fl.set_margins(0i32, 0i32, dp(ctx, 20.0f32)?, dp(ctx, 28.0f32)?)?
-    act.add_content_view(fab.as_view(), fl.as_layout_params())?
-    if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { rise(ctx, bar.as_view(), 0i64)? }
+    add(ctx, holder, rail.as_view())?
+    let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -2i32, 17i32)?
+    lp.set_margins(dp(ctx, 24.0f32)?, 0i32, dp(ctx, 24.0f32)?, 0i32)?
+    root.add_view_view_layout_params(holder.as_view(), lp.as_layout_params())?
+    let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 51i32)?
+    act.add_content_view(root.as_view(), full.as_layout_params())?
+    holder.set_scale_x(0.7f32)?
+    holder.set_scale_y(0.7f32)?
+    swell(holder.as_view(), 1.0f32)?
 }
 
 priv fn pick(act: android.app.Activity, card: android.view_.View, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -254,6 +268,9 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     gear.set_background(ctx.get_drawable(art(ctx, "ghost")?)?)?
     top.add_view(gear.as_view())?
     add(ctx, body, top.as_view())?
+    let tag = label(ctx, "> _", 17.0f32, 0xFFFFB4A8u32)?
+    add(ctx, body, tag.as_view())?
+    let _ = tag.post_delayed(Blink { view: tag.downgrade()?, on: false }.into_java()?, 120i64)?
     let q0 = p.get_string("q", "")?
     let search = input(ctx, "search", q0, 18.0f32, 100i32)?
     search.add_text_changed_listener(Live { act: act.downgrade()? }.into_java()?)?
@@ -1003,9 +1020,14 @@ pub struct Hold {
 pub fn Hold.on_long_click(me: Hold, _view: android.view_.View) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     if me.act.upgrade()? is .Some(raw) {
         let act = android.app.Activity.from_raw(raw)
+        if me.id < 0i32 {
+            put_int(act.as_context(), "kill", 0i32 - me.id)?
+            let _ = _view.post(Ask { act: act.downgrade()? }.into_java()?)?
+            return true
+        }
         put_int(act.as_context(), "armed", me.id)?
         if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).request_disallow_intercept_touch_event(true)? }
-        if prefs(act.as_context())?.get_int("nsel", 0i32)? > 0i32 { pick(act, _view, me.id)? } else { let _ = _view.post(Menu { act: act.downgrade()?, id: me.id }.into_java()?)? }
+        let _ = _view.post(Menu { act: act.downgrade()?, id: me.id }.into_java()?)?
     }
     true
 }
@@ -1429,16 +1451,26 @@ pub fn Blink.run(me: Blink) needs { ns.android.runtime.Jni } fails { ns.android.
     if me.view.upgrade()? is .Some(raw) {
         let v = android.widget.TextView.from_raw(raw)
         if v.is_attached_to_window()? {
-            let step = android.os.SystemClock.uptime_millis()? / 160i64
-            let beat = (step % 72i64).to_i32()
-            let word = if beat < 24i32 { "BLOOD_NOTES" } else if beat < 48i32 { "KEEP_BLEEDING" } else { "SORT_AND_FUSE" }
-            let n = beat % 24i32 + 1i32
+            let step = android.os.SystemClock.uptime_millis()? / 90i64
+            let beat = (step % 150i64).to_i32()
+            let which = ((step / 150i64) % 3i64).to_i32()
+            let word = if which == 0i32 { "bleed your thoughts" } else if which == 1i32 { "drip it, keep it" } else { "every cut remembered" }
             let len = word.len().to_i64().to_i32()
-            let cut = if n < len { n } else { len }
-            let shown = word[0..cut.to_u64()]
-            let caret = if step % 4i64 < 2i64 { "_" } else { " " }
-            v.set_text("> $shown$caret")?
-            let _ = v.post_delayed(Blink { view: v.downgrade()?, on: !me.on }.into_java()?, 160i64)?
+            let cut = if beat < len { beat } else { len }
+            let line = word[0..cut.to_u64()]
+            // after typing, a three-glyph ripple sweeps across
+            let hit = beat - len - 20i32
+            if hit >= 0i32 && hit + 3i32 <= len {
+                let g = (step % 8i64).to_u64()
+                let glyphs = "#%&@*=+:.?!"
+                let head = word[0..hit.to_u64()]
+                let mid = glyphs[g..g + 3u64]
+                let tail = word[(hit + 3i32).to_u64()..word.len()]
+                line = "$head$mid$tail"
+            }
+            let caret = if step % 8i64 < 4i64 { "_" } else { " " }
+            v.set_text("> $line$caret")?
+            let _ = v.post_delayed(Blink { view: v.downgrade()?, on: !me.on }.into_java()?, 90i64)?
         }
     }
 }
@@ -1496,7 +1528,7 @@ priv fn orb(act: android.app.Activity, root: android.widget.FrameLayout, name: s
     v.set_scale_y(0.2f32)?
     let a = v.animate()?
     let _ = a.rotation(0.0f32)?
-    let _ = a.set_start_delay(((action - 50i32) * 28i32).to_i64())?
+    let _ = a.set_start_delay(((action % 10i32) * 28i32).to_i64())?
     let _ = a.translation_x(x + dx * reach)?
     let _ = a.translation_y(y + dy * reach)?
     let _ = a.scale_x(1.0f32)?
@@ -1540,7 +1572,6 @@ priv fn radial(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jn
     orb(act, root, "COPY", 51i32, id, cx, cy, 0.87f32, -0.5f32)?
     orb(act, root, "CLONE", 52i32, id, cx, cy, 0.87f32, 0.5f32)?
     orb(act, root, "DELETE", 53i32, id, cx, cy, -0.87f32, 0.5f32)?
-    orb(act, root, "SELECT", 54i32, id, cx, cy, -0.87f32, -0.5f32)?
     let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 51i32)?
     act.add_content_view(root.as_view(), full.as_layout_params())?
 }
@@ -1586,38 +1617,111 @@ priv fn folder_button(act: android.app.Activity, parent: android.widget.LinearLa
     add(ctx, parent, v.as_view())?
 }
 
-// Bottom sheet: pick where a swiped note goes.
 priv fn chip(act: android.app.Activity, row: android.widget.LinearLayout, name: str, action: i32, on: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
-    let v = button(act, name, action, 0i32)?
-    v.set_background(ctx.get_drawable(art(ctx, if on { "pri" } else { "ghost" })?)?)?
-    if on { v.set_text_color_int(color(0xFFFFFFFFu32))? }
-    v.set_padding(dp(ctx, 16.0f32)?, dp(ctx, 7.0f32)?, dp(ctx, 16.0f32)?, dp(ctx, 7.0f32)?)?
-    let lp = android.widget.LinearLayout_LayoutParams.new_int_int(-2i32, -2i32)?
-    lp.set_margins(0i32, 0i32, dp(ctx, 8.0f32)?, 0i32)?
+    let k = action - 60i32
+    let p = prefs(ctx)?
+    let count = 0i32
+    let id = p.get_int("next", 1i32)? - 1i32
+    while id > 0i32 {
+        if p.get_int("s$id", 0i32)? > 0i32 && (k == 0i32 || p.get_int("fo$id", 0i32)? == k) { count += 1i32 }
+        id -= 1i32
+    }
+    let fresh = action == 57i32
+    let text = if fresh { "+\nnew folder" } else { "$name\n$count notes" }
+    let v = label(ctx, text, 15.0f32, 0xFFF4E9E8u32)?
+    v.set_text_color_int(color(0xFFFFE4E8u32))?
+    v.set_max_lines(2i32)?
+    v.set_gravity(if fresh { 17i32 } else { 83i32 })?
+    v.set_padding(dp(ctx, 12.0f32)?, 0i32, dp(ctx, 8.0f32)?, dp(ctx, 7.0f32)?)?
+    v.set_background(ctx.get_drawable(art(ctx, if fresh { "empty" } else if on { "dir_open" } else { "dir_shut" })?)?)?
+    v.set_on_click_listener(Tap { act: act.downgrade()?, action, id: 0i32 }.into_java()?)?
+    if k > 0i32 && !fresh { v.set_on_long_click_listener(Hold { act: act.downgrade()?, id: 0i32 - k }.into_java()?)? }
+    let lp = android.widget.LinearLayout_LayoutParams.new_int_int(dp(ctx, 108.0f32)?, dp(ctx, 92.0f32)?)?
+    lp.set_margins(0i32, 0i32, dp(ctx, 10.0f32)?, 0i32)?
     row.add_view_view_layout_params(v.as_view(), lp.as_layout_params())?
+    if on {
+        v.set_translation_y(dp(ctx, 10.0f32)?.to_f32())?
+        v.set_scale_x(0.86f32)?
+        v.set_scale_y(0.86f32)?
+        let pop = v.animate()?
+        let _ = pop.translation_y(0.0f32)?
+        pop.start()?
+        swell(v.as_view(), 1.0f32)?
+    }
 }
 
+// A second ring: one orb per folder around the finger.
 priv fn folder_sheet(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     close_radial(act)?
     let ctx = act.as_context()
     let p = prefs(ctx)?
+    let list = act.find_view_by_id(99i32)?
+    let w = list.get_width()?
+    let h = list.get_height()?
+    let edge = dp(ctx, 154.0f32)?
+    let py = p.get_int("py", 0i32)?
+    let cx = w / 2i32
+    let cy = if py < edge { edge } else if py > h - edge { h - edge } else { py }
     let root = android.widget.FrameLayout.new(ctx)?
     root.set_id(111i32)?
-    root.set_background_color(color(0xB0000000u32))?
+    root.set_background_color(color(0xC4000000u32))?
     root.set_on_click_listener(Tap { act: act.downgrade()?, action: 55i32, id }.into_java()?)?
-    let box = page(ctx)?
-    folder_button(act, box, "NO FOLDER", 70i32, id, false)?
-    let k = 1i32
-    while k <= p.get_int("fn", 0i32)? {
-        folder_button(act, box, p.get_string("f$k", "")?, 70i32 + k, id, p.get_int("fo$id", 0i32)? == k)?
+    let n = p.get_int("fn", 0i32)? + 1i32
+    let k = 0i32
+    while k < n {
+        let turn = k.to_f32() / n.to_f32()
+        let name = if k == 0i32 { "none" } else { p.get_string("f$k", "")? }
+        orb(act, root, name, 70i32 + k, id, cx, cy, wave(turn * 1.0f32) * 1.35f32, 0.0f32 - wave(turn + 0.25f32) * 1.35f32)?
         k += 1i32
     }
-    let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -2i32, 80i32)?
-    root.add_view_view_layout_params(box.as_view(), lp.as_layout_params())?
     let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 51i32)?
     act.add_content_view(root.as_view(), full.as_layout_params())?
-    rise(ctx, box.as_view(), 0i64)?
+}
+
+// Removes a folder and everything in it (notes can be brought back with Undo).
+priv fn drop_folder(ctx: android.content.Context, k: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let p = prefs(ctx)?
+    clear_picks(ctx)?
+    let any = false
+    let id = p.get_int("next", 1i32)? - 1i32
+    while id > 0i32 {
+        if p.get_int("fo$id", 0i32)? == k && p.get_int("s$id", 0i32)? > 0i32 {
+            toggle(ctx, id)?
+            any = true
+        }
+        id -= 1i32
+    }
+    if any { trash(ctx)? }
+    id = p.get_int("next", 1i32)? - 1i32
+    while id > 0i32 {
+        let f = p.get_int("fo$id", 0i32)?
+        if f == k { put_int(ctx, "fo$id", 0i32)? }
+        if f > k { put_int(ctx, "fo$id", f - 1i32)? }
+        id -= 1i32
+    }
+    let n = p.get_int("fn", 0i32)?
+    let j = k
+    while j < n {
+        let after = j + 1i32
+        put_str(ctx, "f$j", p.get_string("f$after", "")?)?
+        j += 1i32
+    }
+    put_int(ctx, "fn", n - 1i32)?
+    put_int(ctx, "cf", 0i32)?
+}
+
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Ask {
+    pub act: ns.android.runtime.WeakRef,
+}
+
+pub fn Ask.run(me: Ask) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.act.upgrade()? is .Some(raw) {
+        let act = android.app.Activity.from_raw(raw)
+        confirm(act, "Delete folder and its notes?")?
+    }
 }
 
 priv fn show_new_folder(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -1662,7 +1766,9 @@ pub fn Confirmed.run(me: Confirmed) needs { ns.android.runtime.Jni } fails { ns.
     if me.act.upgrade()? is .Some(raw) {
         let act = android.app.Activity.from_raw(raw)
         remember(act)?
-        trash(act.as_context())?
+        let ctx = act.as_context()
+        let k = prefs(ctx)?.get_int("kill", 0i32)?
+        if k > 0i32 { drop_folder(ctx, k)? } else { trash(ctx)? }
         show_list(act, "")?
     }
 }
@@ -1724,9 +1830,7 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
         remember(act)?
         if a == 1i32 { show_editor(act, create(ctx)?)? }
         if a == 2i32 {
-            if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 {
-                pick(act, _view, id)?
-            } else { show_editor(act, id)? }
+            show_editor(act, id)?
         }
         if a == 9i32 {
             trash(ctx)?
@@ -1808,6 +1912,7 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
         }
         if a >= 50i32 && a <= 56i32 {
             close_radial(act)?
+            if a == 55i32 { clear_picks(ctx)? }
             if a == 56i32 { folder_sheet(act, id)? }
             if a < 55i32 {
                 clear_picks(ctx)?
@@ -1816,7 +1921,10 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
                 if a == 51i32 { bulk(act, 12i32)? }
                 if a == 52i32 { bulk(act, 8i32)? }
                 // delete and select keep the note picked and show the bar with the syringe
-                if a >= 53i32 { show_list(act, "")? }
+                if a == 53i32 {
+                    put_int(ctx, "kill", 0i32)?
+                    confirm(act, "Delete this note?")?
+                }
             }
         }
         if a == 57i32 { show_new_folder(act)? }
