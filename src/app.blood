@@ -182,25 +182,6 @@ priv fn pair(act: android.app.Activity, bar: android.widget.LinearLayout, a: str
     add(ctx, bar, row.as_view())?
 }
 
-priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    let ctx = act.as_context()
-    let fab = label(ctx, "+", 30.0f32, 0xFFF4E9E8u32)?
-    fab.set_text_color_int(color(0xFFFFFFFFu32))?
-    fab.set_gravity(17i32)?
-    fab.set_padding(0i32, 0i32, 0i32, 0i32)?
-    fab.set_id(114i32)?
-    fab.set_background(ctx.get_drawable(art(ctx, "fab")?)?)?
-    fab.set_elevation(dp(ctx, 8.0f32)?.to_f32())?
-    fab.set_on_click_listener(Tap { act: act.downgrade()?, action: 1i32, id: 0i32 }.into_java()?)?
-    // Pointer hover expands slightly; touch feedback compresses and returns cleanly.
-    fab.set_on_hover_listener(FabHover {}.into_java()?)?
-    fab.set_on_touch_listener(FabPress {}.into_java()?)?
-    let size = dp(ctx, 56.0f32)?
-    let fl = android.widget.FrameLayout_LayoutParams.new_int_int_int(size, size, 85i32)?
-    fl.set_margins(0i32, 0i32, dp(ctx, 16.0f32)?, dp(ctx, 24.0f32)?)?
-    act.add_content_view(fab.as_view(), fl.as_layout_params())?
-}
-
 // The only confirmation: fill the syringe. Tapping outside cancels.
 priv fn confirm(act: android.app.Activity, title: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     close_radial(act)?
@@ -285,7 +266,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     spk.set_content_description("Sound on or off")?
     spk.set_on_click_listener(Tap { act: act.downgrade()?, action: 80i32, id: 0i32 }.into_java()?)?
     let sl = android.widget.LinearLayout_LayoutParams.new_int_int(side, side)?
-    sl.set_margins(dp(ctx, 4.0f32)?, 0i32, dp(ctx, 4.0f32)?, 0i32)?
+    sl.set_margins(dp(ctx, 4.0f32)?, 0i32, dp(ctx, 12.0f32)?, 0i32)?
     top.add_view_view_layout_params(spk.as_view(), sl.as_layout_params())?
     top.add_view(gear.as_view())?
     add(ctx, body, top.as_view())?
@@ -336,14 +317,31 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
                     let head = if t.len() == 0 { "untitled" } else { t }
                     let pic = if has_sketch(ctx, id)? { " [sketch]" } else { "" }
                     let when = created_label(ctx, id)?
-                    let card = label(ctx, "> note_$id.txt $mark$pic\n$head\n$when\n$b", 22.0f32, 0xFFFFB4A8u32)?
-                    card.set_max_lines(5i32)?
-                    card.set_line_spacing(0.0f32, 1.1f32)?
+                    let card = android.widget.LinearLayout.new(ctx)?
+                    card.set_orientation(android.widget.LinearLayout.VERTICAL()?)?
                     card.set_id(1000i32 + id)?
-                    card.set_on_touch_listener(Drag { act: act.downgrade()?, id, from: 0.0f32, moving: false, side: 0.0f32, swiping: false }.into_java()?)?
+                    card.set_clip_children(false)?
+                    card.set_clip_to_padding(false)?
                     let pad = dp(ctx, 16.0f32)?
                     card.set_padding(pad, pad, pad, pad)?
                     card.set_background(box_bg(ctx, if on { 0xF07A2E2Bu32 } else { 0xD012161Eu32 }, if want == 2i32 { 0xFFD7263Du32 } else { 0xFF2A2F38u32 })?)?
+                    let fileline = label(ctx, "> note_$id.txt $mark$pic", 13.0f32, 0xFF8A767Au32)?
+                    fileline.set_max_lines(1i32)?
+                    let heading = label(ctx, head, 22.0f32, 0xFFF4E9E8u32)?
+                    heading.set_max_lines(2i32)?
+                    heading.set_padding(0i32, dp(ctx, 3.0f32)?, 0i32, dp(ctx, 4.0f32)?)?
+                    let contents = label(ctx, b, 19.0f32, 0xFFFFB4A8u32)?
+                    contents.set_max_lines(8i32)?
+                    contents.set_line_spacing(0.0f32, 1.08f32)?
+                    contents.set_padding(0i32, dp(ctx, 2.0f32)?, 0i32, dp(ctx, 8.0f32)?)?
+                    let stamp = label(ctx, when, 11.0f32, 0xFF8A767Au32)?
+                    stamp.set_gravity(5i32)?
+                    stamp.set_max_lines(1i32)?
+                    card.add_view_view_layout_params(fileline.as_view(), android.widget.LinearLayout_LayoutParams.new_int_int(-1i32, -2i32)?.as_layout_params())?
+                    card.add_view_view_layout_params(heading.as_view(), android.widget.LinearLayout_LayoutParams.new_int_int(-1i32, -2i32)?.as_layout_params())?
+                    card.add_view_view_layout_params(contents.as_view(), android.widget.LinearLayout_LayoutParams.new_int_int(-1i32, -2i32)?.as_layout_params())?
+                    card.add_view_view_layout_params(stamp.as_view(), android.widget.LinearLayout_LayoutParams.new_int_int(-1i32, -2i32)?.as_layout_params())?
+                    card.set_on_touch_listener(Drag { act: act.downgrade()?, id, from: 0.0f32, moving: false, side: 0.0f32, swiping: false }.into_java()?)?
                     card.set_on_click_listener(Tap { act: act.downgrade()?, action: 2i32, id }.into_java()?)?
                     card.set_on_long_click_listener(Hold { act: act.downgrade()?, id }.into_java()?)?
                     add(ctx, body, card.as_view())?
@@ -366,7 +364,6 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
         add(ctx, body, none.as_view())?
     }
     present(act, body)?
-    dock(act)?
     filter(act, q0)?
     let v = act.find_view_by_id(99i32)?
     let _ = v.post(Restore { act: act.downgrade()?, y: p.get_int("y", 0i32)? }.into_java()?)?
@@ -589,8 +586,9 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
     } else {
         let n = 0i32
         while n < 5i32 {
-            let x = left + wide * (2i32 * n + 1i32) / 10i32 + ((n % 3i32) - 1i32) * 3i32 * u
-            let q = t * (0.45f32 + (n % 3i32).to_f32() * 0.12f32) + n.to_f32() * 0.37f32
+            let drift = ((n * 7i32) % 5i32 - 2i32) * u + ((t * (1.1f32 + (n % 3i32).to_f32() * 0.2f32)).to_i32() % 3i32 - 1i32) * u
+            let x = left + wide * (2i32 * n + 1i32) / 10i32 + drift
+            let q = t * (0.38f32 + (n % 4i32).to_f32() * 0.16f32) + n.to_f32() * 0.43f32
             let frame = ((q - q.to_i32().to_f32()) * 24.0f32).to_i32()
             let half = (5i32 + n % 2i32) * u
             sprite(ctx, canvas, "drip$frame", x - half, y - 2i32 * u, x + half, y - 2i32 * u + half * 16i32 / 3i32)?
@@ -611,10 +609,14 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
             let pull = far / (far + 12.0f32 * u.to_f32())
             let step = (pull * 8.0f32).to_i32()
             let shape = if step > 7i32 { 7i32 } else { step }
-            let seam = from + gap / 2i32
+            let seam = from + gap / 2i32 + ((gap % 5i32) - 2i32) * u
             let span = (far * 0.3f32).to_i32() + 6i32 * u
-            let mx = p.get_int("fl", 0i32)? + p.get_int("fw", 0i32)? / 2i32
-            sprite(ctx, canvas, "bridge$shape", mx - 9i32 * u, seam - span, mx + 9i32 * u, seam + span)?
+            let mx = p.get_int("fl", 0i32)? + p.get_int("fw", 0i32)? / 2i32 + ((gap % 7i32) - 3i32) * u
+            let left_pull = (2i32 + (step % 4i32)) * u
+            let right_pull = (4i32 + ((step + 2i32) % 5i32)) * u
+            let top_span = span * (7i32 + step % 3i32) / 10i32
+            let bottom_span = span * (11i32 + (step + 1i32) % 3i32) / 10i32
+            sprite(ctx, canvas, "bridge$shape", mx - 9i32 * u - left_pull, seam - top_span, mx + 9i32 * u + right_pull, seam + bottom_span)?
         }
     }
     if !me.splash || t < 0.55f32 { this.post_invalidate_on_animation()? }
@@ -715,8 +717,8 @@ pub fn Drop.run(me: Drop) needs { ns.android.runtime.Jni } fails { ns.android.ru
         effect(act, true)?
         if fused > 0i32 && shown(act, 1000i32 + fused)? {
             let card = act.find_view_by_id(1000i32 + fused)?
-            card.set_scale_x(1.14f32)?
-            card.set_scale_y(0.86f32)?
+            card.set_scale_x(1.07f32)?
+            card.set_scale_y(0.94f32)?
             swell(card, 1.0f32)?
             let which = if android.os.SystemClock.uptime_millis()? % 2i64 == 0i64 { "snd_merge1" } else { "snd_merge2" }
             play(act.as_context(), which, card.downgrade()?, false)?
@@ -731,36 +733,6 @@ priv fn swell(v: android.view_.View, size: f32) needs { ns.android.runtime.Jni }
     let _ = a.set_duration(220i64)?
     let _ = a.set_interpolator(android.view_.animation.OvershootInterpolator.new()?.as_time_interpolator())?
     a.start()?
-}
-
-priv fn fab_scale(v: android.view_.View, size: f32, duration: i64) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    let a = v.animate()?
-    let _ = a.scale_x(size)?
-    let _ = a.scale_y(size)?
-    let _ = a.set_duration(duration)?
-    a.start()?
-}
-
-@java.extend("android.view.View.OnHoverListener")
-@java.override(on_hover)
-pub struct FabHover {}
-
-pub fn FabHover.on_hover(me: FabHover, pane: android.view_.View, event: android.view_.MotionEvent) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    let action = event.get_action()?
-    if action == 9i32 { fab_scale(pane, 1.045f32, 130i64)? }
-    if action == 10i32 { fab_scale(pane, 1.0f32, 150i64)? }
-    false
-}
-
-@java.extend("android.view.View.OnTouchListener")
-@java.override(on_touch)
-pub struct FabPress {}
-
-pub fn FabPress.on_touch(me: FabPress, pane: android.view_.View, event: android.view_.MotionEvent) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    let action = event.get_action()?
-    if action == 0i32 { fab_scale(pane, 0.96f32, 80i64)? }
-    if action == 1i32 || action == 3i32 { fab_scale(pane, 1.0f32, 130i64)? }
-    false
 }
 
 // Signed distance to the closest other card's middle, or 0 when none is near.
@@ -1892,6 +1864,7 @@ priv fn play(ctx: android.content.Context, name: str, bar: ns.android.runtime.We
         let res = ctx.get_resources()?.get_identifier(name, "raw", ctx.get_package_name()?)?
         if res == 0i32 { return }
         let player = android.media.MediaPlayer.create(ctx, res)?
+        if name == "snd_merge1" || name == "snd_merge2" { player.set_volume(0.28f32, 0.28f32)? }
         player.start()?
         let job = Sound { player: ns.android.runtime.Jni.new_global_ref(player.as_raw())?, bar, held, left: player.get_duration()? }.into_java()?
         later(job, 40i64)?

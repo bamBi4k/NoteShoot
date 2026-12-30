@@ -1,0 +1,9 @@
+Blood Notes 0.0.28 UI polish
+
+- Removed the redundant floating add-note FAB; the in-list tap-to-create entry remains.
+- Rebuilt note cards with clearer content hierarchy and a smaller, right-aligned creation timestamp footer.
+- Shifted the sound toggle left to keep its animation clear of Settings.
+- Reduced fuse sound playback to 28% volume.
+- Made the fuse goo preview more asymmetric and organic, with softer post-fuse deformation.
+
+Build/device validation has not yet been performed.
