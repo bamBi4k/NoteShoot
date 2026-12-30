@@ -242,8 +242,8 @@ priv fn pick(act: android.app.Activity, card: android.view_.View, id: i32) needs
 
 priv fn sound_icon(ctx: android.content.Context, muted: bool) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let t = theme(ctx)?
-    if t == 3i32 { return art(ctx, if muted { "snd_off_light" } else { "snd_on_light" }) }
-    art(ctx, if muted { "snd_off" } else { "snd_on" })
+    if t == 3i32 { return art(ctx, if muted { "snd_off_light" } else { "snd_on_light" })? }
+    art(ctx, if muted { "snd_off" } else { "snd_on" })?
 }
 
 priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -889,9 +889,14 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             let folder = folder_under(act, body_x, body_y)?
             let previous = prefs(ctx)?.get_int("ft", 0i32)?
             if folder != previous {
-                if previous > 0i32 && shown(act, 3000i32 + previous)? { swell(act.find_view_by_id(3000i32 + previous)?, 1.0f32)? }
-                if folder > 0i32 { swell(act.find_view_by_id(3000i32 + folder)?, 1.08f32)? }
-                let _ = put_int(ctx, "ft", folder)?
+                if previous > 0i32 && shown(act, 3000i32 + previous)? {
+                    swell(act.find_view_by_id(3000i32 + previous)?, 1.0f32)?
+                }
+                if folder > 0i32 {
+                    swell(act.find_view_by_id(3000i32 + folder)?, 1.08f32)?
+                }
+                put_int(ctx, "ft", folder)?
+                ()
             }
         }
         if action == 1i32 || action == 3i32 {
