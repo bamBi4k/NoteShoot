@@ -6,7 +6,7 @@ namespace hello_blood
 priv fn color(c: u32) -> i32 { c.to_i32() }
 
 priv fn theme(ctx: android.content.Context) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } { let t = prefs(ctx)?.get_int("theme", 0i32)?
-    if t == 2i32 || t == 3i32 || t == 5i32 || t == 6i32 { t } else { 0i32 }
+    if t == 2i32 || t == 3i32 { t } else { 0i32 }
 }
 
 priv fn pick3(t: i32, a: u32, b: u32, c: u32) -> u32 { if t == 1i32 { a } else if t == 2i32 { b } else { c } }
@@ -15,28 +15,28 @@ priv fn pick3(t: i32, a: u32, b: u32, c: u32) -> u32 { if t == 1i32 { a } else i
 priv fn tone(ctx: android.content.Context, c: u32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let t = theme(ctx)?
     if t == 0i32 || t == 4i32 { return color(c) }
-    if c == 0xFF070203u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF0E0A0Cu32 } else if t == 6i32 { 0xFF05060Au32 } else { 0xFFFAF7F2u32 }) } }
-    if c == 0xFF070203u32 { return color(pick3(t, 0xFF12020Fu32, 0xFF0A0A0Au32, 0xFFEFE6D8u32)) }
-    if c == 0xFF12060Au32 { if t > 4i32 { return color(if t == 5i32 { 0xFF171114u32 } else if t == 6i32 { 0xFF0E1018u32 } else { 0xFFFFFFFFu32 }) } }
-    if c == 0xFF12060Au32 { return color(pick3(t, 0xFF210720u32, 0xFF141414u32, 0xFFFBF5EAu32)) }
-    if c == 0xFF5C0F1Bu32 { if t > 4i32 { return color(if t == 5i32 { 0xFF3A2A31u32 } else if t == 6i32 { 0xFF2A2F45u32 } else { 0xFFD9CFC3u32 }) } }
-    if c == 0xFF5C0F1Bu32 { return color(pick3(t, 0xFF6B1650u32, 0xFF4A4A4Au32, 0xFF7A1F25u32)) }
-    if c == 0xFF4A0711u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF2A1C22u32 } else if t == 6i32 { 0xFF1A1E30u32 } else { 0xFFF0E7DCu32 }) } }
-    if c == 0xFF4A0711u32 { return color(pick3(t, 0xFF4F0D3Au32, 0xFF242424u32, 0xFFE3D3BEu32)) }
-    if c == 0xFFE0122Eu32 { if t > 4i32 { return color(if t == 5i32 { 0xFFD7263Du32 } else if t == 6i32 { 0xFFFF3355u32 } else { 0xFFB3122Bu32 }) } }
-    if c == 0xFFE0122Eu32 { return color(pick3(t, 0xFFFF2E63u32, 0xFFE0122Eu32, 0xFFB3001Bu32)) }
-    if c == 0xFFFFD6DAu32 { if t > 4i32 { return color(if t == 5i32 { 0xFFF5EEF0u32 } else if t == 6i32 { 0xFFE8EAF6u32 } else { 0xFF1C1416u32 }) } }
-    if c == 0xFFFFD6DAu32 { return color(pick3(t, 0xFFFFE3F1u32, 0xFFEDEDEDu32, 0xFF23080Bu32)) }
-    if c == 0xFFFF9AA5u32 { if t > 4i32 { return color(if t == 5i32 { 0xFFD9C3C9u32 } else if t == 6i32 { 0xFFAEB4D0u32 } else { 0xFF4A3A3Eu32 }) } }
-    if c == 0xFFFF9AA5u32 { return color(pick3(t, 0xFFFF8FC1u32, 0xFFB0B0B0u32, 0xFF4D1419u32)) }
-    if c == 0xFF8A3A44u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF8B737Au32 } else if t == 6i32 { 0xFF6A7090u32 } else { 0xFF8C7B7Eu32 }) } }
-    if c == 0xFF8A3A44u32 { return color(pick3(t, 0xFF9A4F7Cu32, 0xFF6E6E6Eu32, 0xFF8C6A62u32)) }
-    if c == 0xD017060Au32 { if t > 4i32 { return color(if t == 5i32 { 0xFF161013u32 } else if t == 6i32 { 0xFF10131Eu32 } else { 0xFFFFFFFFu32 }) } }
-    if c == 0xD017060Au32 { return color(pick3(t, 0xD0230822u32, 0xD0161616u32, 0xE6FBF5EAu32)) }
-    if c == 0xF07A0A1Cu32 { if t > 4i32 { return color(if t == 5i32 { 0xFF4A1C28u32 } else if t == 6i32 { 0xFF3A1830u32 } else { 0xFFF6D3D8u32 }) } }
-    if c == 0xF07A0A1Cu32 { return color(pick3(t, 0xF07A1050u32, 0xF0404040u32, 0xF0F1B9B9u32)) }
-    if c == 0xF5160507u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF161013u32 } else if t == 6i32 { 0xFF10131Eu32 } else { 0xFFF0E7DCu32 }) } }
-    if c == 0xF5160507u32 { return color(pick3(t, 0xF51D061Au32, 0xF5121212u32, 0xF5E6D9C6u32)) }
+    if c == 0xFF0A0D12u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF0E0A0Cu32 } else if t == 6i32 { 0xFF05060Au32 } else { 0xFFFAF7F2u32 }) } }
+    if c == 0xFF0A0D12u32 { return color(pick3(t, 0xFF12020Fu32, 0xFF0A0A0Au32, 0xFFEFE6D8u32)) }
+    if c == 0xFF12161Eu32 { if t > 4i32 { return color(if t == 5i32 { 0xFF171114u32 } else if t == 6i32 { 0xFF0E1018u32 } else { 0xFFFFFFFFu32 }) } }
+    if c == 0xFF12161Eu32 { return color(pick3(t, 0xFF210720u32, 0xFF141414u32, 0xFFFBF5EAu32)) }
+    if c == 0xFF2A2F38u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF3A2A31u32 } else if t == 6i32 { 0xFF2A2F45u32 } else { 0xFFD9CFC3u32 }) } }
+    if c == 0xFF2A2F38u32 { return color(pick3(t, 0xFF6B1650u32, 0xFF4A4A4Au32, 0xFF7A1F25u32)) }
+    if c == 0xFF161B24u32 { if t > 4i32 { return color(if t == 5i32 { 0xFF2A1C22u32 } else if t == 6i32 { 0xFF1A1E30u32 } else { 0xFFF0E7DCu32 }) } }
+    if c == 0xFF161B24u32 { return color(pick3(t, 0xFF4F0D3Au32, 0xFF242424u32, 0xFFE3D3BEu32)) }
+    if c == 0xFFD7263Du32 { if t > 4i32 { return color(if t == 5i32 { 0xFFD7263Du32 } else if t == 6i32 { 0xFFFF3355u32 } else { 0xFFB3122Bu32 }) } }
+    if c == 0xFFD7263Du32 { return color(pick3(t, 0xFFFF2E63u32, 0xFFD7263Du32, 0xFFB3001Bu32)) }
+    if c == 0xFFF4E9E8u32 { if t > 4i32 { return color(if t == 5i32 { 0xFFF5EEF0u32 } else if t == 6i32 { 0xFFE8EAF6u32 } else { 0xFF1C1416u32 }) } }
+    if c == 0xFFF4E9E8u32 { return color(pick3(t, 0xFFFFE3F1u32, 0xFFEDEDEDu32, 0xFF23080Bu32)) }
+    if c == 0xFFFFB4A8u32 { if t > 4i32 { return color(if t == 5i32 { 0xFFD9C3C9u32 } else if t == 6i32 { 0xFFAEB4D0u32 } else { 0xFF4A3A3Eu32 }) } }
+    if c == 0xFFFFB4A8u32 { return color(pick3(t, 0xFFFF8FC1u32, 0xFFB0B0B0u32, 0xFF4D1419u32)) }
+    if c == 0xFF8A767Au32 { if t > 4i32 { return color(if t == 5i32 { 0xFF8B737Au32 } else if t == 6i32 { 0xFF6A7090u32 } else { 0xFF8C7B7Eu32 }) } }
+    if c == 0xFF8A767Au32 { return color(pick3(t, 0xFF9A4F7Cu32, 0xFF6E6E6Eu32, 0xFF8C6A62u32)) }
+    if c == 0xD012161Eu32 { if t > 4i32 { return color(if t == 5i32 { 0xFF161013u32 } else if t == 6i32 { 0xFF10131Eu32 } else { 0xFFFFFFFFu32 }) } }
+    if c == 0xD012161Eu32 { return color(pick3(t, 0xD0230822u32, 0xD0161616u32, 0xE6FBF5EAu32)) }
+    if c == 0xF07A2E2Bu32 { if t > 4i32 { return color(if t == 5i32 { 0xFF4A1C28u32 } else if t == 6i32 { 0xFF3A1830u32 } else { 0xFFF6D3D8u32 }) } }
+    if c == 0xF07A2E2Bu32 { return color(pick3(t, 0xF07A1050u32, 0xF0404040u32, 0xF0F1B9B9u32)) }
+    if c == 0xF510141Bu32 { if t > 4i32 { return color(if t == 5i32 { 0xFF161013u32 } else if t == 6i32 { 0xFF10131Eu32 } else { 0xFFF0E7DCu32 }) } }
+    if c == 0xF510141Bu32 { return color(pick3(t, 0xF51D061Au32, 0xF5121212u32, 0xF5E6D9C6u32)) }
     color(c)
 }
 
@@ -77,9 +77,9 @@ priv fn art(ctx: android.content.Context, name: str) -> i32 needs { ns.android.r
 }
 
 priv fn box_bg(ctx: android.content.Context, fill: u32, line: u32) -> android.graphics.drawable.Drawable needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    let kind = if fill == 0xF07A0A1Cu32 { "sel" } else if fill == 0xD017060Au32 {
-        if line == 0xFFE0122Eu32 { "pin" } else { "card" }
-    } else if fill == 0xFF4A0711u32 { "key" } else { "input" }
+    let kind = if fill == 0xF07A2E2Bu32 { "sel" } else if fill == 0xD012161Eu32 {
+        if line == 0xFFD7263Du32 { "pin" } else { "card" }
+    } else if fill == 0xFF161B24u32 { "key" } else { "input" }
     let t = theme(ctx)?
     ctx.get_drawable(art(ctx, "px${t}_$kind")?)?
 }
@@ -105,22 +105,22 @@ priv fn input(ctx: android.content.Context, hint: str, value: str, size: f32, id
     v.set_hint(hint)?
     v.set_text(value)?
     v.set_text_size(scaled(ctx, size)?)?
-    v.set_text_color(tone(ctx, 0xFFFFD6DAu32)?)?
-    v.set_hint_text_color(tone(ctx, 0xFF8A3A44u32)?)?
+    v.set_text_color(tone(ctx, 0xFFF4E9E8u32)?)?
+    v.set_hint_text_color(tone(ctx, 0xFF8A767Au32)?)?
     v.set_typeface(pixel_font(ctx)?)?
     let p = dp(ctx, 14.0f32)?
     v.set_padding(p, p, p, p)?
-    v.set_background(box_bg(ctx, 0xFF12060Au32, 0xFF5C0F1Bu32)?)?
+    v.set_background(box_bg(ctx, 0xFF12161Eu32, 0xFF2A2F38u32)?)?
     v
 }
 
 priv fn button(act: android.app.Activity, text: str, action: i32, id: i32) -> android.widget.TextView needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
-    let v = label(ctx, text, 17.0f32, 0xFFFFD6DAu32)?
+    let v = label(ctx, text, 16.0f32, 0xFFF4E9E8u32)?
     v.set_gravity(17i32)?
     let p = dp(ctx, 12.0f32)?
-    v.set_padding(p, dp(ctx, 15.0f32)?, p, dp(ctx, 10.0f32)?)?
-    v.set_background(box_bg(ctx, 0xFF4A0711u32, 0xFFE0122Eu32)?)?
+    v.set_padding(p, dp(ctx, 9.0f32)?, p, dp(ctx, 9.0f32)?)?
+    v.set_background(box_bg(ctx, 0xFF161B24u32, 0xFFD7263Du32)?)?
     v.set_on_click_listener(Tap { act: act.downgrade()?, action, id }.into_java()?)?
     v
 }
@@ -186,17 +186,17 @@ priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails {
     let ctx = act.as_context()
     let bar = page(ctx)?
     bar.set_padding(dp(ctx, 16.0f32)?, dp(ctx, 10.0f32)?, dp(ctx, 16.0f32)?, dp(ctx, 20.0f32)?)?
-    bar.set_background_color(tone(ctx, 0xF5160507u32)?)?
+    bar.set_background_color(tone(ctx, 0xF510141Bu32)?)?
     bar.set_id(103i32)?
     pair(act, bar, "PIN / UNPIN", 11i32, "COPY", 12i32)?
     add(ctx, bar, button(act, "DUPLICATE", 8i32, 0i32)?.as_view())?
-    let tip = label(ctx, "PULL THE PLUNGER TO DELETE", 15.0f32, 0xFFFF9AA5u32)?
+    let tip = label(ctx, "FILL THE SYRINGE TO DELETE", 15.0f32, 0xFFFFB4A8u32)?
     tip.set_gravity(17i32)?
     add(ctx, bar, tip.as_view())?
     let rail = android.widget.FrameLayout.new(ctx)?
     let needle = android.widget.ImageView.new(ctx)?
     needle.set_image_resource(art(ctx, "syr_needle")?)?
-    let nl = android.widget.FrameLayout_LayoutParams.new_int_int_int(dp(ctx, 36.0f32)?, dp(ctx, 32.0f32)?, 19i32)?
+    let nl = android.widget.FrameLayout_LayoutParams.new_int_int_int(dp(ctx, 36.0f32)?, dp(ctx, 44.0f32)?, 19i32)?
     rail.add_view_view_layout_params(needle.as_view(), nl.as_layout_params())?
     let slider = android.widget.SeekBar.new(ctx)?
     slider.set_max(100i32)?
@@ -213,6 +213,19 @@ priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails {
     bar.set_visibility(if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })?
     let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(android.view_.ViewGroup_LayoutParams.MATCH_PARENT()?, android.view_.ViewGroup_LayoutParams.WRAP_CONTENT()?, 80i32)?
     act.add_content_view(bar.as_view(), lp.as_layout_params())?
+    let fab = label(ctx, "+", 40.0f32, 0xFFF4E9E8u32)?
+    fab.set_text_color_int(color(0xFFFFFFFFu32))?
+    fab.set_gravity(17i32)?
+    fab.set_padding(0i32, 0i32, 0i32, 0i32)?
+    fab.set_id(114i32)?
+    fab.set_background(ctx.get_drawable(art(ctx, "fab")?)?)?
+    fab.set_elevation(dp(ctx, 6.0f32)?.to_f32())?
+    fab.set_on_click_listener(Tap { act: act.downgrade()?, action: 1i32, id: 0i32 }.into_java()?)?
+    fab.set_visibility(if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { 8i32 } else { 0i32 })?
+    let size = dp(ctx, 62.0f32)?
+    let fl = android.widget.FrameLayout_LayoutParams.new_int_int_int(size, size, 85i32)?
+    fl.set_margins(0i32, 0i32, dp(ctx, 20.0f32)?, dp(ctx, 28.0f32)?)?
+    act.add_content_view(fab.as_view(), fl.as_layout_params())?
     if prefs(ctx)?.get_int("nsel", 0i32)? > 0i32 { rise(ctx, bar.as_view(), 0i64)? }
 }
 
@@ -221,8 +234,9 @@ priv fn pick(act: android.app.Activity, card: android.view_.View, id: i32) needs
     toggle(ctx, id)?
     let p = prefs(ctx)?
     let on = p.get_int("x$id", 0i32)? == 1i32
-    let line = if on || p.get_int("s$id", 1i32)? == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 }
-    card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, line)?)?
+    let line = if on || p.get_int("s$id", 1i32)? == 2i32 { 0xFFD7263Du32 } else { 0xFF2A2F38u32 }
+    if shown(act, 114i32)? { act.find_view_by_id(114i32)?.set_visibility(if p.get_int("nsel", 0i32)? > 0i32 { 8i32 } else { 0i32 })? }
+    card.set_background(box_bg(ctx, if on { 0xF07A2E2Bu32 } else { 0xD012161Eu32 }, line)?)?
     if shown(act, 103i32)? {
         act.find_view_by_id(103i32)?.set_visibility(if p.get_int("nsel", 0i32)? > 0i32 { 0i32 } else { 8i32 })?
     }
@@ -232,36 +246,40 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let ctx = act.as_context()
     let p = prefs(ctx)?
     let body = page(ctx)?
-    let head = label(ctx, "> BLOOD_NOTES_", 34.0f32, 0xFFE0122Eu32)?
-    head.set_padding(0i32, dp(ctx, 14.0f32)?, 0i32, 0i32)?
-    add(ctx, body, head.as_view())?
-    let _ = head.post_delayed(Blink { view: head.downgrade()?, on: false }.into_java()?, 500i64)?
-    let count = live_count(ctx)?
-    let net = if hosting(ctx)? { "ONLINE" } else { "LOCAL" }
-    add(ctx, body, label(ctx, "root@phone:~# ls  [$count files] [$net]", 17.0f32, 0xFF8A3A44u32)?.as_view())?
+    let top = android.widget.LinearLayout.new(ctx)?
+    let title = label(ctx, "BLOOD NOTES", 30.0f32, 0xFFD7263Du32)?
+    let grow = android.widget.LinearLayout_LayoutParams.new_int_int_float(0i32, -2i32, 1.0f32)?
+    top.add_view_view_layout_params(title.as_view(), grow.as_layout_params())?
+    let gear = button(act, "SETTINGS", 13i32, 0i32)?
+    gear.set_background(ctx.get_drawable(art(ctx, "ghost")?)?)?
+    top.add_view(gear.as_view())?
+    add(ctx, body, top.as_view())?
     let q0 = p.get_string("q", "")?
-    let search = input(ctx, "> search", q0, 20.0f32, 100i32)?
+    let search = input(ctx, "search", q0, 18.0f32, 100i32)?
     search.add_text_changed_listener(Live { act: act.downgrade()? }.into_java()?)?
     add(ctx, body, search.as_view())?
-    pair(act, body, "+ NEW NOTE", 1i32, "SETTINGS", 13i32)?
-    if hosting(ctx)? { add(ctx, body, button(act, "SYNC NOW", 17i32, 0i32)?.as_view())? }
-    if p.get_int("trash", 0i32)? > 0i32 {
-        add(ctx, body, button(act, "UNDO DELETE", 7i32, 0i32)?.as_view())?
-    }
-    let next = p.get_int("next", 1i32)?
-    let _ = query
-    // pinned notes first, newest first
-    body.set_clip_children(false)?
-    body.set_clip_to_padding(false)?
     let cur = p.get_int("cf", 0i32)?
-    let folders = p.get_int("fn", 0i32)?
-    folder_button(act, body, "ALL NOTES", 60i32, 0i32, cur == 0i32)?
+    let chips = android.widget.LinearLayout.new(ctx)?
+    chip(act, chips, "All", 60i32, cur == 0i32)?
     let f = 1i32
-    while f <= folders {
-        folder_button(act, body, p.get_string("f$f", "")?, 60i32 + f, 0i32, cur == f)?
+    while f <= p.get_int("fn", 0i32)? {
+        chip(act, chips, p.get_string("f$f", "")?, 60i32 + f, cur == f)?
         f += 1i32
     }
-    if folders < 8i32 { add(ctx, body, button(act, "+ FOLDER", 57i32, 0i32)?.as_view())? }
+    if p.get_int("fn", 0i32)? < 8i32 { chip(act, chips, "+ folder", 57i32, false)? }
+    let strip = android.widget.HorizontalScrollView.new(ctx)?
+    strip.set_horizontal_scroll_bar_enabled(false)?
+    strip.add_view(chips.as_view())?
+    add(ctx, body, strip.as_view())?
+    if p.get_int("trash", 0i32)? > 0i32 {
+        let undo = button(act, "Undo delete", 7i32, 0i32)?
+        undo.set_background(ctx.get_drawable(art(ctx, "ghost")?)?)?
+        add(ctx, body, undo.as_view())?
+    }
+    if hosting(ctx)? { add(ctx, body, button(act, "Sync now", 17i32, 0i32)?.as_view())? }
+    body.set_clip_children(false)?
+    body.set_clip_to_padding(false)?
+    let next = p.get_int("next", 1i32)?
     let any = false
     let want = 2i32
     let order = 0i64
@@ -279,14 +297,14 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
                     let mark = if want == 2i32 { "── PINNED" } else { "" }
                     let head = if t.len() == 0 { "untitled" } else { t }
                     let pic = if has_sketch(ctx, id)? { " [sketch]" } else { "" }
-                    let card = label(ctx, "> note_$id.txt $mark$pic\n$head\n$b", 22.0f32, 0xFFFF9AA5u32)?
+                    let card = label(ctx, "> note_$id.txt $mark$pic\n$head\n$b", 22.0f32, 0xFFFFB4A8u32)?
                     card.set_max_lines(4i32)?
                     card.set_line_spacing(0.0f32, 1.1f32)?
                     card.set_id(1000i32 + id)?
                     card.set_on_touch_listener(Drag { act: act.downgrade()?, id, from: 0.0f32, moving: false, side: 0.0f32, swiping: false }.into_java()?)?
                     let pad = dp(ctx, 16.0f32)?
                     card.set_padding(pad, pad, pad, pad)?
-                    card.set_background(box_bg(ctx, if on { 0xF07A0A1Cu32 } else { 0xD017060Au32 }, if want == 2i32 { 0xFFE0122Eu32 } else { 0xFF5C0F1Bu32 })?)?
+                    card.set_background(box_bg(ctx, if on { 0xF07A2E2Bu32 } else { 0xD012161Eu32 }, if want == 2i32 { 0xFFD7263Du32 } else { 0xFF2A2F38u32 })?)?
                     card.set_on_click_listener(Tap { act: act.downgrade()?, action: 2i32, id }.into_java()?)?
                     card.set_on_long_click_listener(Hold { act: act.downgrade()?, id }.into_java()?)?
                     add(ctx, body, card.as_view())?
@@ -301,7 +319,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     }
     add(ctx, body, label(ctx, "\n\n\n\n", 22.0f32, 0u32)?.as_view())?
     if !any {
-        let none = label(ctx, "+\nNothing here yet\nTap to write a note", 22.0f32, 0xFFFF9AA5u32)?
+        let none = label(ctx, "+\nNothing here yet\nTap to write a note", 22.0f32, 0xFFFFB4A8u32)?
         none.set_gravity(17i32)?
         none.set_padding(0i32, dp(ctx, 34.0f32)?, 0i32, dp(ctx, 34.0f32)?)?
         none.set_background(ctx.get_drawable(art(ctx, "empty")?)?)?
@@ -393,11 +411,11 @@ priv fn show_draw(act: android.app.Activity, id: i32) needs { ns.android.runtime
     let view = android.widget.ImageView.new(ctx)?
     view.set_id(109i32)?
     view.set_image_bitmap(bmp)?
-    view.set_background(box_bg(ctx, 0xFF12060Au32, 0xFF5C0F1Bu32)?)?
+    view.set_background(box_bg(ctx, 0xFF12161Eu32, 0xFF2A2F38u32)?)?
     view.set_padding(0i32, 0i32, 0i32, 0i32)?
     let pen = android.graphics.Paint.new()?
     pen.set_anti_alias(true)?
-    pen.set_color(tone(ctx, 0xFFE0122Eu32)?)?
+    pen.set_color(tone(ctx, 0xFFD7263Du32)?)?
     pen.set_stroke_width(dp(ctx, 4.0f32)?.to_f32())?
     pen.set_stroke_cap(android.graphics.Paint_Cap.ROUND()?)?
     pen.set_style(android.graphics.Paint_Style.STROKE()?)?
@@ -820,8 +838,8 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     let body = page(ctx)?
     body.set_id(107i32)?
     add(ctx, body, button(act, "< BACK", 14i32, 0i32)?.as_view())?
-    add(ctx, body, label(ctx, "┌─[ FONT SIZE ]──────┐", 26.0f32, 0xFFE0122Eu32)?.as_view())?
-    let sample = label(ctx, "The quick brown fox. 🩸", 22.0f32, 0xFFFFD6DAu32)?
+    add(ctx, body, label(ctx, "┌─[ FONT SIZE ]──────┐", 26.0f32, 0xFFD7263Du32)?.as_view())?
+    let sample = label(ctx, "The quick brown fox. 🩸", 22.0f32, 0xFFF4E9E8u32)?
     sample.set_id(108i32)?
     add(ctx, body, sample.as_view())?
     let bar = android.widget.SeekBar.new(ctx)?
@@ -829,18 +847,16 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     bar.set_progress(p.get_int("fs", 100i32)? - 70i32)?
     bar.set_on_seek_bar_change_listener(Slide { act: act.downgrade()? }.into_java()?)?
     add(ctx, body, bar.as_view())?
-    add(ctx, body, label(ctx, "┌─[ BLOOD TYPE ]─────┐", 26.0f32, 0xFFE0122Eu32)?.as_view())?
+    add(ctx, body, label(ctx, "┌─[ BLOOD TYPE ]─────┐", 26.0f32, 0xFFD7263Du32)?.as_view())?
     let t = theme(ctx)?
-    vial(act, body, "ARTERIAL", 0i32, t, 0xFFFFD6DAu32)?
-    vial(act, body, "VENOUS", 5i32, t, 0xFFF5EEF0u32)?
+    vial(act, body, "ARTERIAL", 0i32, t, 0xFFF4E9E8u32)?
     vial(act, body, "CLOT", 2i32, t, 0xFFEDEDEDu32)?
-    vial(act, body, "PLASMA", 6i32, t, 0xFFE8EAF6u32)?
     vial(act, body, "BONE", 3i32, t, 0xFF23080Bu32)?
-    add(ctx, body, label(ctx, "┌─[ WI-FI HOSTING ]──┐", 26.0f32, 0xFFE0122Eu32)?.as_view())?
+    add(ctx, body, label(ctx, "┌─[ WI-FI HOSTING ]──┐", 26.0f32, 0xFFD7263Du32)?.as_view())?
     if hosting(ctx)? {
         let ip = p.get_string("ip", "")?
         let pin = p.get_string("pin", "")?
-        add(ctx, body, label(ctx, "Open http://$ip:8080\nPIN $pin\nSame Wi-Fi only. Not encrypted.", 20.0f32, 0xFFFFD6DAu32)?.as_view())?
+        add(ctx, body, label(ctx, "Open http://$ip:8080\nPIN $pin\nSame Wi-Fi only. Not encrypted.", 20.0f32, 0xFFF4E9E8u32)?.as_view())?
         add(ctx, body, button(act, "STOP HOSTING", 16i32, 0i32)?.as_view())?
     } else {
         add(ctx, body, button(act, "START HOSTING", 16i32, 0i32)?.as_view())?
@@ -904,7 +920,7 @@ priv fn show_editor(act: android.app.Activity, id: i32) needs { ns.android.runti
         preview.set_adjust_view_bounds(true)?
         add(ctx, body, preview.as_view())?
     }
-    add(ctx, body, label(ctx, "saved when you leave", 16.0f32, 0xFF8A3A44u32)?.as_view())?
+    add(ctx, body, label(ctx, "saved when you leave", 16.0f32, 0xFF8A767Au32)?.as_view())?
     present(act, body)?
 }
 
@@ -1119,7 +1135,7 @@ priv fn splash(act: android.app.Activity) needs { ns.android.runtime.Jni } fails
         path: ns.android.runtime.Jni.new_global_ref(path.as_raw())?,
         start: android.os.SystemClock.uptime_millis()?,
     }.into_java_context(ctx)?
-    view.set_background_color(tone(ctx, 0xFF070203u32)?)?
+    view.set_background_color(tone(ctx, 0xFF0A0D12u32)?)?
     act.set_content_view(view)?
     try {
         let audio = android.media.AudioManager.from_raw(ctx.get_system_service("audio")?.raw)
@@ -1174,7 +1190,7 @@ priv fn refresh_widget(ctx: android.content.Context) needs { ns.android.runtime.
             for key in ["w_prev", "w_next", "w_copy", "w_edit", "w_head"] {
                 let v = res.get_identifier("$key", "id", pkg)?
                 views.set_int(v, "setBackgroundResource", art(ctx, "px${t}_key")?)?
-                views.set_text_color(v, tone(ctx, 0xFFFFD6DAu32)?)?
+                views.set_text_color(v, tone(ctx, 0xFFF4E9E8u32)?)?
             }
             let title = if id == 0i32 { "no notes yet" } else { p.get_string("t$id", "")? }
             views.set_text_view_text(res.get_identifier("w_head", "id", pkg)?, if title.len() == 0 { "untitled" } else { title })?
@@ -1186,7 +1202,7 @@ priv fn refresh_widget(ctx: android.content.Context) needs { ns.android.runtime.
                 let row = android.widget.RemoteViews.new_string_int(pkg, item)?
                 let text = "$line"
                 row.set_text_view_text(text_id, text)?
-                row.set_text_color(text_id, tone(ctx, 0xFFFFD6DAu32)?)?
+                row.set_text_color(text_id, tone(ctx, 0xFFF4E9E8u32)?)?
                 let fill = android.content.Intent.new()?
                 let _ = fill.put_extra("line", text)?
                 row.set_on_click_fill_in_intent(text_id, fill)?
@@ -1440,15 +1456,29 @@ pub fn Drain.run(me: Drain) needs { ns.android.runtime.Jni } fails { ns.android.
 priv fn close_radial(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     if shown(act, 111i32)? {
         let v = act.find_view_by_id(111i32)?
-        v.set_visibility(8i32)?
         v.set_id(-1i32)?
+        let out = v.animate()?
+        let _ = out.alpha(0.0f32)?
+        let _ = out.set_duration(140i64)?
+        out.start()?
+        let _ = v.post_delayed(Gone { view: v.downgrade()? }.into_java()?, 150i64)?
     }
+}
+
+@java.extend("java.lang.Runnable")
+@java.override(run)
+pub struct Gone {
+    pub view: ns.android.runtime.WeakRef,
+}
+
+pub fn Gone.run(me: Gone) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    if me.view.upgrade()? is .Some(raw) { android.view_.View.from_raw(raw).set_visibility(8i32)? }
 }
 
 priv fn orb(act: android.app.Activity, root: android.widget.FrameLayout, name: str, action: i32, id: i32, cx: i32, cy: i32, dx: f32, dy: f32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
     let size = dp(ctx, 64.0f32)?
-    let v = label(ctx, name, 16.0f32, 0xFFFFD6DAu32)?
+    let v = label(ctx, name, 16.0f32, 0xFFF4E9E8u32)?
     v.set_text_color_int(color(0xFFFFE4E8u32))?
     v.set_gravity(17i32)?
     v.set_padding(0i32, 0i32, 0i32, 0i32)?
@@ -1461,9 +1491,12 @@ priv fn orb(act: android.app.Activity, root: android.widget.FrameLayout, name: s
     let reach = dp(ctx, 88.0f32)?.to_f32()
     v.set_translation_x(x)?
     v.set_translation_y(y)?
+    v.set_rotation(-90.0f32)?
     v.set_scale_x(0.2f32)?
     v.set_scale_y(0.2f32)?
     let a = v.animate()?
+    let _ = a.rotation(0.0f32)?
+    let _ = a.set_start_delay(((action - 50i32) * 28i32).to_i64())?
     let _ = a.translation_x(x + dx * reach)?
     let _ = a.translation_y(y + dy * reach)?
     let _ = a.scale_x(1.0f32)?
@@ -1494,23 +1527,14 @@ priv fn radial(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jn
     let rl = android.widget.FrameLayout_LayoutParams.new_int_int_int(d, d, 51i32)?
     rl.set_margins(cx - d / 2i32, cy - d / 2i32, 0i32, 0i32)?
     root.add_view_view_layout_params(ring.as_view(), rl.as_layout_params())?
-    let k = 0i32
-    while k < 2i32 {
-        let pulse = android.widget.ImageView.new(ctx)?
-        pulse.set_image_resource(art(ctx, "orbit")?)?
-        let c = dp(ctx, 72.0f32)?
-        let pl = android.widget.FrameLayout_LayoutParams.new_int_int_int(c, c, 51i32)?
-        pl.set_margins(cx - c / 2i32, cy - c / 2i32, 0i32, 0i32)?
-        root.add_view_view_layout_params(pulse.as_view(), pl.as_layout_params())?
-        let a = pulse.animate()?
-        let _ = a.scale_x(3.2f32)?
-        let _ = a.scale_y(3.2f32)?
-        let _ = a.alpha(0.0f32)?
-        let _ = a.set_duration(700i64)?
-        let _ = a.set_start_delay((k * 180i32).to_i64())?
-        a.start()?
-        k += 1i32
-    }
+    root.set_alpha(0.0f32)?
+    let fade = root.animate()?
+    let _ = fade.alpha(1.0f32)?
+    let _ = fade.set_duration(160i64)?
+    fade.start()?
+    ring.set_scale_x(0.3f32)?
+    ring.set_scale_y(0.3f32)?
+    swell(ring.as_view(), 1.0f32)?
     orb(act, root, "MOVE", 56i32, id, cx, cy, 0.0f32, 1.0f32)?
     orb(act, root, "PIN", 50i32, id, cx, cy, 0.0f32, -1.0f32)?
     orb(act, root, "COPY", 51i32, id, cx, cy, 0.87f32, -0.5f32)?
@@ -1555,13 +1579,25 @@ pub fn Sheet.run(me: Sheet) needs { ns.android.runtime.Jni } fails { ns.android.
 priv fn folder_button(act: android.app.Activity, parent: android.widget.LinearLayout, name: str, action: i32, id: i32, on: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
     let v = button(act, name, action, id)?
-    v.set_background(ctx.get_drawable(art(ctx, if on { "folder_on" } else { "folder" })?)?)?
-    v.set_text_color_int(color(0xFFFFE4E8u32))?
-    v.set_padding(dp(ctx, 16.0f32)?, dp(ctx, 20.0f32)?, dp(ctx, 16.0f32)?, dp(ctx, 10.0f32)?)?
+    if on {
+        v.set_background(ctx.get_drawable(art(ctx, "pri")?)?)?
+        v.set_text_color_int(color(0xFFFFFFFFu32))?
+    }
     add(ctx, parent, v.as_view())?
 }
 
 // Bottom sheet: pick where a swiped note goes.
+priv fn chip(act: android.app.Activity, row: android.widget.LinearLayout, name: str, action: i32, on: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let v = button(act, name, action, 0i32)?
+    v.set_background(ctx.get_drawable(art(ctx, if on { "pri" } else { "ghost" })?)?)?
+    if on { v.set_text_color_int(color(0xFFFFFFFFu32))? }
+    v.set_padding(dp(ctx, 16.0f32)?, dp(ctx, 7.0f32)?, dp(ctx, 16.0f32)?, dp(ctx, 7.0f32)?)?
+    let lp = android.widget.LinearLayout_LayoutParams.new_int_int(-2i32, -2i32)?
+    lp.set_margins(0i32, 0i32, dp(ctx, 8.0f32)?, 0i32)?
+    row.add_view_view_layout_params(v.as_view(), lp.as_layout_params())?
+}
+
 priv fn folder_sheet(act: android.app.Activity, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     close_radial(act)?
     let ctx = act.as_context()
