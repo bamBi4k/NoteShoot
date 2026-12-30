@@ -184,7 +184,7 @@ priv fn pair(act: android.app.Activity, bar: android.widget.LinearLayout, a: str
 
 priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
-    let fab = label(ctx, "+", 40.0f32, 0xFFF4E9E8u32)?
+    let fab = label(ctx, "+", 30.0f32, 0xFFF4E9E8u32)?
     fab.set_text_color_int(color(0xFFFFFFFFu32))?
     fab.set_gravity(17i32)?
     fab.set_padding(0i32, 0i32, 0i32, 0i32)?
@@ -192,7 +192,7 @@ priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails {
     fab.set_background(ctx.get_drawable(art(ctx, "fab")?)?)?
     fab.set_elevation(dp(ctx, 6.0f32)?.to_f32())?
     fab.set_on_click_listener(Tap { act: act.downgrade()?, action: 1i32, id: 0i32 }.into_java()?)?
-    let size = dp(ctx, 62.0f32)?
+    let size = dp(ctx, 56.0f32)?
     let fl = android.widget.FrameLayout_LayoutParams.new_int_int_int(size, size, 85i32)?
     fl.set_margins(0i32, 0i32, dp(ctx, 20.0f32)?, dp(ctx, 28.0f32)?)?
     act.add_content_view(fab.as_view(), fl.as_layout_params())?
@@ -266,6 +266,8 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     top.add_view_view_layout_params(title.as_view(), grow.as_layout_params())?
     let gear = button(act, "SETTINGS", 13i32, 0i32)?
     gear.set_background(ctx.get_drawable(art(ctx, "ghost")?)?)?
+    gear.set_min_height(dp(ctx, 42.0f32)?)?
+    gear.set_gravity(17i32)?
     title.set_max_lines(1i32)?
     let _ = title.post_delayed(Flip { view: title.downgrade()?, n: 0i32, out: true }.into_java()?, 3200i64)?
     let spk = android.widget.ImageView.new(ctx)?
@@ -274,6 +276,8 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let side = dp(ctx, 42.0f32)?
     let pad = dp(ctx, 7.0f32)?
     spk.set_padding(pad, pad, pad, pad)?
+    spk.set_background(ctx.get_drawable(art(ctx, "ghost")?)?)?
+    spk.set_scale_type(android.widget.ImageView_ScaleType.FIT_CENTER()?)?
     spk.set_content_description("Sound on or off")?
     spk.set_on_click_listener(Tap { act: act.downgrade()?, action: 80i32, id: 0i32 }.into_java()?)?
     let sl = android.widget.LinearLayout_LayoutParams.new_int_int(side, side)?
@@ -326,8 +330,9 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
                     let mark = if want == 2i32 { "── PINNED" } else { "" }
                     let head = if t.len() == 0 { "untitled" } else { t }
                     let pic = if has_sketch(ctx, id)? { " [sketch]" } else { "" }
-                    let card = label(ctx, "> note_$id.txt $mark$pic\n$head\n$b", 22.0f32, 0xFFFFB4A8u32)?
-                    card.set_max_lines(4i32)?
+                    let when = created_label(ctx, id)?
+                    let card = label(ctx, "> note_$id.txt $mark$pic\n$head\n$when\n$b", 22.0f32, 0xFFFFB4A8u32)?
+                    card.set_max_lines(5i32)?
                     card.set_line_spacing(0.0f32, 1.1f32)?
                     card.set_id(1000i32 + id)?
                     card.set_on_touch_listener(Drag { act: act.downgrade()?, id, from: 0.0f32, moving: false, side: 0.0f32, swiping: false }.into_java()?)?
@@ -892,6 +897,20 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     } else {
         add(ctx, body, button(act, "START HOSTING", 16i32, 0i32)?.as_view())?
     }
+    add(ctx, body, button(act, "ABOUT / LICENSE  ·  v0.0.26", 34i32, 0i32)?.as_view())?
+    present(act, body)?
+}
+
+priv fn show_about(act: android.app.Activity) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let ctx = act.as_context()
+    let body = page(ctx)?
+    body.set_id(107i32)?
+    add(ctx, body, button(act, "< BACK", 14i32, 0i32)?.as_view())?
+    add(ctx, body, label(ctx, "BLOOD NOTES", 34.0f32, 0xFFD7263Du32)?.as_view())?
+    add(ctx, body, label(ctx, "VERSION 0.0.26", 17.0f32, 0xFFFFB4A8u32)?.as_view())?
+    add(ctx, body, label(ctx, "A little vessel for big thoughts.\\nA quiet place to leave a mark.\\n\\nForged in code. Kept in ink.\\nMade with care by bamBi4k.", 21.0f32, 0xFFF4E9E8u32)?.as_view())?
+    add(ctx, body, label(ctx, "OPEN SOURCE / MIT LICENSE", 19.0f32, 0xFFD7263Du32)?.as_view())?
+    add(ctx, body, label(ctx, "Copyright (c) 2026 bamBi4k\\n\\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the Software), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\\n\\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\\n\\nTHE SOFTWARE IS PROVIDED AS IS, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.", 14.0f32, 0xFFFFB4A8u32)?.as_view())?
     present(act, body)?
 }
 
@@ -981,10 +1000,33 @@ priv fn create(ctx: android.content.Context) -> i32 needs { ns.android.runtime.J
     put_int(ctx, "next", id + 1i32)?
     put_int(ctx, "s$id", 1i32)?
     put_int(ctx, "fo$id", prefs(ctx)?.get_int("cf", 0i32)?)?
+    let ed = prefs(ctx)?.edit()?
+    let _ = ed.put_long("c$id", java.lang.System.current_time_millis()?)?
+    ed.apply()?
     id
 }
 
 // Change time per note, so a later sync can tell which copy is newer.
+priv fn two_digits(n: i32) -> str {
+    if n < 10i32 { "0$n" } else { "$n" }
+}
+
+priv fn created_label(ctx: android.content.Context, id: i32) -> str needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let stamp = prefs(ctx)?.get_long("c$id", prefs(ctx)?.get_long("m$id", java.lang.System.current_time_millis()?)?)?
+    let days = stamp / 86400000i64 + 719468i64
+    let era = days / 146097i64
+    let doe = days - era * 146097i64
+    let yoe = (doe - doe / 1460i64 + doe / 36524i64 - doe / 146096i64) / 365i64
+    let doy = doe - (365i64 * yoe + yoe / 4i64 - yoe / 100i64)
+    let mp = (5i64 * doy + 2i64) / 153i64
+    let day = (doy - (153i64 * mp + 2i64) / 5i64 + 1i64).to_i32()
+    let month = (mp + if mp < 10i64 { 3i64 } else { -9i64 }).to_i32()
+    let hour = ((stamp / 3600000i64) % 24i64).to_i32()
+    let minute = ((stamp / 60000i64) % 60i64).to_i32()
+    let name = if month == 1i32 { "Jan" } else if month == 2i32 { "Feb" } else if month == 3i32 { "Mar" } else if month == 4i32 { "Apr" } else if month == 5i32 { "May" } else if month == 6i32 { "Jun" } else if month == 7i32 { "Jul" } else if month == 8i32 { "Aug" } else if month == 9i32 { "Sep" } else if month == 10i32 { "Oct" } else if month == 11i32 { "Nov" } else { "Dec" }
+    "Created $name $day, ${two_digits(hour)}:${two_digits(minute)}"
+}
+
 priv fn touch(ctx: android.content.Context, id: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ed = prefs(ctx)?.edit()?
     let _ = ed.put_long("m$id", java.lang.System.current_time_millis()?)?
@@ -1137,7 +1179,7 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
     let mid = cx.to_i32()
     let d = 0i32
     while d < 3i32 {
-        let age = t - 0.05f32 - d.to_f32() * 0.32f32
+        let age = t - 0.05f32 - d.to_f32() * 0.48f32
         if age > 0.0f32 && age < 0.55f32 {
             let frame = (age / 0.55f32 * 24.0f32).to_i32()
             sprite(ctx, canvas, "drip$frame", mid - 9i32 * unit, mouth, mid + 9i32 * unit, mouth + 48i32 * unit)?
@@ -1149,7 +1191,7 @@ pub fn Liquid.on_draw(mut me: Liquid, this: android.view_.View, canvas: android.
         let half = ((10.0f32 + grown * 24.0f32) * u).to_i32()
         sprite(ctx, canvas, "pool", mid - half, mouth + 40i32 * unit, mid + half, mouth + 40i32 * unit + half / 4i32)?
     }
-    if t < 1.5f32 { this.post_invalidate_on_animation()? }
+    if t < 1.48f32 { this.post_invalidate_on_animation()? }
 }
 
 @java.extend("java.lang.Runnable")
@@ -1389,7 +1431,7 @@ priv fn serve(ctx: android.content.Context, client: java.net.Socket) needs { ns.
     } else {
         page = site(ctx, real)?
     }
-    let style = "<meta charset=utf-8><meta name=viewport content='width=device-width'><style>body{background:#0b0405;color:#ffd6da;font:15px monospace;max-width:760px;margin:auto;padding:16px}h1,a{color:#e0122e}form{background:#17060a;border:1px solid #5c0f1b;box-shadow:6px 6px 0 #5c0f1b;padding:12px;margin:12px 0}input,textarea{box-sizing:border-box;width:100%;background:#0b0405;color:inherit;border:1px solid #5c0f1b;border-radius:0;padding:8px;margin-bottom:8px;font:inherit}button{background:#e0122e;color:#fff;border:0;border-radius:0;padding:8px 18px}form{transition:transform .15s,border-color .15s;animation:in .35s both}form:focus-within{transform:translateY(-2px);border-color:#e0122e}.dirty{border-color:#ffb020}.dirty:after{content:'unsaved - Ctrl+S';color:#ffb020;margin-left:10px}@keyframes in{from{opacity:0;transform:translateY(12px)}}</style>"
+    let style = "<meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta name=theme-color content='#10080b'><style>*{box-sizing:border-box}body{background:radial-gradient(ellipse at 50% -20%,#42101d 0%,#16090e 42%,#090709 100%);color:#f5e8e8;font:14px ui-monospace,SFMono-Regular,Consolas,monospace;max-width:920px;min-height:100vh;margin:auto;padding:clamp(18px,4vw,48px)}h1{font-size:clamp(34px,7vw,62px);letter-spacing:-.08em;color:#fff0f1}h1 span,a{color:#ed2947}form{background:linear-gradient(120deg,#1c1016,#100b10);border:1px solid #542331;box-shadow:5px 5px 0 #240d15;padding:18px;margin:14px 0;transition:transform .16s,border-color .16s;animation:in .28s both}form:focus-within{transform:translateY(-2px);border-color:#ed2947}input,textarea{width:100%;background:#0b080b;color:inherit;border:1px solid #49202b;padding:13px 14px;margin-bottom:10px;font:inherit;outline:none}input:focus,textarea:focus{border-color:#ed2947;box-shadow:0 0 0 3px #ed294722}textarea{min-height:130px;resize:vertical}button{background:#bd1d3b;color:#fff;border:1px solid #a52b42;padding:11px 18px;font:inherit;font-weight:700;letter-spacing:.05em;cursor:pointer}button:hover{background:#e12b4b;transform:translateY(-1px)}.dirty{border-color:#e5a13c}.dirty:after{content:'UNSAVED · CTRL+S';color:#e5a13c;margin-left:10px;font-size:10px}@keyframes in{from{opacity:0;transform:translateY(10px)}}@media(max-width:520px){body{padding:14px}form{padding:12px}}</style>"
     let writer = java.io.OutputStreamWriter.new_output_stream_string(client.get_output_stream()?, "UTF-8")?
     writer.write("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n$style$page")?
     writer.flush()?
@@ -1813,6 +1855,7 @@ priv fn play(ctx: android.content.Context, name: str, bar: ns.android.runtime.We
     if !audible(ctx)? { return }
     try {
         let res = ctx.get_resources()?.get_identifier(name, "raw", ctx.get_package_name()?)?
+        if res == 0i32 { return }
         let player = android.media.MediaPlayer.create(ctx, res)?
         player.start()?
         let job = Sound { player: ns.android.runtime.Jni.new_global_ref(player.as_raw())?, bar, held, left: player.get_duration()? }.into_java()?
@@ -1977,6 +2020,7 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
         if a == 11i32 || a == 12i32 || a == 8i32 { bulk(act, a)? }
         if a == 13i32 { show_settings(act)? }
         if a == 14i32 { show_list(act, "")? }
+        if a == 34i32 { show_about(act)? }
         if a == 15i32 {
             put_int(ctx, "mono", 1i32 - prefs(ctx)?.get_int("mono", 0i32)?)?
             refresh_widget(ctx)?
@@ -2124,7 +2168,6 @@ pub fn MainActivity.default() -> MainActivity {
 
 pub fn MainActivity.on_create(mut act: MainActivity, this: android.app.Activity, state: Option<android.os.Bundle>) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let _ = act
-    let _ = this.request_window_feature(android.view_.Window.FEATURE_NO_TITLE()?)?
     MainActivity.super_on_create(this, state)?
     put_int(this.as_context(), "open", 0i32)?
     put_int(this.as_context(), "y", 0i32)?
