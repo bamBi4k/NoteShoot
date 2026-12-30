@@ -9,3 +9,8 @@ Validation
 - Source-level patch applied to Blood-Notes-0.0.26-resource-fix.zip.
 - ZIP integrity and resource-name uniqueness checked.
 - Android/Blood compilation and physical-device crash reproduction are not available in this environment; verify with the project build before installing.
+
+UI polish
+- Refined the bottom-right crimson add-note FAB with subtle pointer-hover magnification and responsive press feedback.
+- Tightened FAB placement to the same 16dp horizontal content inset and a 24dp bottom inset.
+- Center-aligned the header controls vertically and added balanced spacing around the mute toggle.

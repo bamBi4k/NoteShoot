@@ -190,11 +190,14 @@ priv fn dock(act: android.app.Activity) needs { ns.android.runtime.Jni } fails {
     fab.set_padding(0i32, 0i32, 0i32, 0i32)?
     fab.set_id(114i32)?
     fab.set_background(ctx.get_drawable(art(ctx, "fab")?)?)?
-    fab.set_elevation(dp(ctx, 6.0f32)?.to_f32())?
+    fab.set_elevation(dp(ctx, 8.0f32)?.to_f32())?
     fab.set_on_click_listener(Tap { act: act.downgrade()?, action: 1i32, id: 0i32 }.into_java()?)?
+    // Pointer hover expands slightly; touch feedback compresses and returns cleanly.
+    fab.set_on_hover_listener(FabHover {}.into_java()?)?
+    fab.set_on_touch_listener(FabPress {}.into_java()?)?
     let size = dp(ctx, 56.0f32)?
     let fl = android.widget.FrameLayout_LayoutParams.new_int_int_int(size, size, 85i32)?
-    fl.set_margins(0i32, 0i32, dp(ctx, 20.0f32)?, dp(ctx, 28.0f32)?)?
+    fl.set_margins(0i32, 0i32, dp(ctx, 16.0f32)?, dp(ctx, 24.0f32)?)?
     act.add_content_view(fab.as_view(), fl.as_layout_params())?
 }
 
@@ -261,6 +264,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     let p = prefs(ctx)?
     let body = page(ctx)?
     let top = android.widget.LinearLayout.new(ctx)?
+    top.set_gravity(16i32)?
     let title = label(ctx, "BLOOD NOTES", 30.0f32, 0xFFD7263Du32)?
     let grow = android.widget.LinearLayout_LayoutParams.new_int_int_float(0i32, -2i32, 1.0f32)?
     top.add_view_view_layout_params(title.as_view(), grow.as_layout_params())?
@@ -281,6 +285,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     spk.set_content_description("Sound on or off")?
     spk.set_on_click_listener(Tap { act: act.downgrade()?, action: 80i32, id: 0i32 }.into_java()?)?
     let sl = android.widget.LinearLayout_LayoutParams.new_int_int(side, side)?
+    sl.set_margins(dp(ctx, 4.0f32)?, 0i32, dp(ctx, 4.0f32)?, 0i32)?
     top.add_view_view_layout_params(spk.as_view(), sl.as_layout_params())?
     top.add_view(gear.as_view())?
     add(ctx, body, top.as_view())?
@@ -726,6 +731,36 @@ priv fn swell(v: android.view_.View, size: f32) needs { ns.android.runtime.Jni }
     let _ = a.set_duration(220i64)?
     let _ = a.set_interpolator(android.view_.animation.OvershootInterpolator.new()?.as_time_interpolator())?
     a.start()?
+}
+
+priv fn fab_scale(v: android.view_.View, size: f32, duration: i64) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let a = v.animate()?
+    let _ = a.scale_x(size)?
+    let _ = a.scale_y(size)?
+    let _ = a.set_duration(duration)?
+    a.start()?
+}
+
+@java.extend("android.view.View.OnHoverListener")
+@java.override(on_hover)
+pub struct FabHover {}
+
+pub fn FabHover.on_hover(me: FabHover, pane: android.view_.View, event: android.view_.MotionEvent) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let action = event.get_action()?
+    if action == 9i32 { fab_scale(pane, 1.045f32, 130i64)? }
+    if action == 10i32 { fab_scale(pane, 1.0f32, 150i64)? }
+    false
+}
+
+@java.extend("android.view.View.OnTouchListener")
+@java.override(on_touch)
+pub struct FabPress {}
+
+pub fn FabPress.on_touch(me: FabPress, pane: android.view_.View, event: android.view_.MotionEvent) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let action = event.get_action()?
+    if action == 0i32 { fab_scale(pane, 0.96f32, 80i64)? }
+    if action == 1i32 || action == 3i32 { fab_scale(pane, 1.0f32, 130i64)? }
+    false
 }
 
 // Signed distance to the closest other card's middle, or 0 when none is near.
