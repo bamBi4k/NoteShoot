@@ -60,18 +60,16 @@ priv fn prefs(ctx: android.content.Context) -> android.content.SharedPreferences
     ctx.get_shared_preferences("notes", 0i32)?
 }
 
-priv fn put_int(ctx: android.content.Context, key: str, v: i32) -> () needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+priv fn put_int(ctx: android.content.Context, key: str, v: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ed = prefs(ctx)?.edit()?
     let _ = ed.put_int(key, v)?
-    let _ = ed.apply()?
-    ()
+    ed.apply()?
 }
 
-priv fn put_str(ctx: android.content.Context, key: str, v: str) -> () needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+priv fn put_str(ctx: android.content.Context, key: str, v: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ed = prefs(ctx)?.edit()?
     let _ = ed.put_string(key, v)?
-    let _ = ed.apply()?
-    ()
+    ed.apply()?
 }
 
 priv fn art(ctx: android.content.Context, name: str) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -243,9 +241,11 @@ priv fn pick(act: android.app.Activity, card: android.view_.View, id: i32) needs
 }
 
 priv fn sound_icon(ctx: android.content.Context, muted: bool) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    let t = theme(ctx)?
-    if t == 3i32 { return art(ctx, if muted { "snd_off_light" } else { "snd_on_light" })? }
     art(ctx, if muted { "snd_off" } else { "snd_on" })?
+}
+
+priv fn speaker_disc(ctx: android.content.Context, muted: bool) -> android.graphics.drawable.Drawable needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    ctx.get_drawable(art(ctx, if muted { "spk_off" } else { "spk_on" })?)?
 }
 
 priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -271,6 +271,7 @@ priv fn show_list(act: android.app.Activity, query: str) needs { ns.android.runt
     spk.set_padding(pad, pad, pad, pad)?
     spk.set_background(ctx.get_drawable(art(ctx, "ghost")?)?)?
     spk.set_scale_type(android.widget.ImageView_ScaleType.FIT_CENTER()?)?
+    spk.set_background(speaker_disc(ctx, p.get_int("mute", 0i32)? == 1i32)?)?
     spk.set_content_description("Sound on or off")?
     spk.set_on_click_listener(Tap { act: act.downgrade()?, action: 80i32, id: 0i32 }.into_java()?)?
     let sl = android.widget.LinearLayout_LayoutParams.new_int_int(side, side)?
@@ -613,19 +614,70 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
         sprite(ctx, canvas, "lipr", r - cw, top, r, low)?
         let gap = p.get_int("gap", 0i32)?
         if gap != 0i32 {
-            // The two droplet ends are anchored to the dragged and hovered card centres.
-            // Only the bridge artwork frame changes over time; its endpoints never wander.
-            let from = y - p.get_int("half", 0i32)?
-            let other = from + gap
-            let top = if from < other { from } else { other }
-            let bottom = if from < other { other } else { from }
-            let mx = p.get_int("fl", 0i32)? + p.get_int("fw", 0i32)? / 2i32
-            let phase = (t * 2.4f32).to_i32()
-            let shape = (((t * 2.4f32) - phase.to_f32()) * 8.0f32).to_i32()
-            sprite(ctx, canvas, "bridge$shape", mx - 9i32 * u, top - 7i32 * u, mx + 9i32 * u, bottom + 7i32 * u)?
+            goo(canvas, paint, p.get_int("fl", 0i32)? + p.get_int("fw", 0i32)? / 2i32, p.get_int("cy", 0i32)?, gap, u, t)?
         }
     }
     if !me.splash || t < 0.55f32 { this.post_invalidate_on_animation()? }
+}
+
+// Two drops that pull into one: apart they hang on a thinning neck, together they
+// pool into a single bigger drop. Only the surface moves; the centres are fixed.
+priv fn goo(canvas: android.graphics.Canvas, paint: android.graphics.Paint, x: i32, ya: i32, gap: i32, u: i32, t: f32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+    let unit = u.to_f32()
+    let far = (if gap < 0i32 { 0i32 - gap } else { gap }).to_f32()
+    let ra = 7.6f32 * unit
+    let rb = 6.0f32 * unit
+    let near = far / (34.0f32 * unit)
+    let join = if near > 1.0f32 { 0.0f32 } else { 1.0f32 - near }
+    let m = join * join
+    let cx = x.to_f32()
+    let a0 = ya.to_f32()
+    let b0 = a0 + gap.to_f32()
+    let middle = a0 + gap.to_f32() * 0.44f32
+    let ay = a0 + (middle - a0) * m
+    let by = b0 + (middle - b0) * m
+    // volume is kept: the joined drop is bigger than either one
+    let big = 10.2f32 * unit
+    let top = if ay < by { ay } else { by }
+    let low = if ay < by { by } else { ay }
+    let rt = ra + (big - ra) * m
+    let rl = rb + (big - rb) * m
+    let stretch = far / (far + 22.0f32 * unit)
+    let path = android.graphics.Path.new()?
+    let layer = 0i32
+    while layer < 3i32 {
+        let inset = layer.to_f32() * 0.9f32 * unit
+        let shift = layer.to_f32() * -0.45f32 * unit
+        paint.set_color(color(if layer == 0i32 { 0xFF3A0008u32 } else if layer == 1i32 { 0xFF74040Fu32 } else { 0xFF960B1Cu32 }))?
+        let r1 = rt - inset
+        let r2 = rl - inset
+        let px = cx + shift
+        let py1 = top + shift
+        let py2 = low + shift
+        let len = py2 - py1
+        let thin = r2 * (1.0f32 - stretch * 1.05f32)
+        let left = thin * (1.0f32 + wave(t * 0.9f32) * 0.28f32)
+        let right = thin * (1.0f32 + wave(t * 1.3f32 + 0.4f32) * 0.34f32)
+        let bend = wave(t * 0.55f32) * 2.2f32 * unit * stretch
+        path.reset()?
+        path.move_to(px - r1 * 0.92f32, py1)?
+        path.cubic_to(px - left + bend, py1 + len * 0.3f32, px - left + bend, py1 + len * 0.68f32, px - r2 * 0.92f32, py2)?
+        path.line_to(px + r2 * 0.92f32, py2)?
+        path.cubic_to(px + right + bend, py1 + len * 0.72f32, px + right + bend, py1 + len * 0.34f32, px + r1 * 0.92f32, py1)?
+        path.close()?
+        canvas.draw_path(path, paint)?
+        canvas.draw_circle(px, py1, r1, paint)?
+        canvas.draw_circle(px, py2, r2, paint)?
+        // uneven bulges that creep round the surface
+        canvas.draw_circle(px + wave(t * 0.7f32) * r1 * 0.42f32, py1 + wave(t * 0.7f32 + 0.25f32) * r1 * 0.34f32, r1 * 0.76f32, paint)?
+        canvas.draw_circle(px + wave(t * 0.5f32 + 0.5f32) * r2 * 0.5f32, py2 + wave(t * 0.5f32 + 0.75f32) * r2 * 0.4f32, r2 * 0.7f32, paint)?
+        layer += 1i32
+    }
+    // one wet glint along the upper shoulder
+    paint.set_color(color(0x99FFB4BCu32))?
+    paint.set_stroke_width(1.3f32 * unit)?
+    paint.set_stroke_cap(android.graphics.Paint_Cap.ROUND()?)?
+    canvas.draw_line(cx - rt * 0.62f32, top - rt * 0.22f32, cx - rt * 0.38f32, top - rt * 0.56f32, paint)?
 }
 
 priv fn sprite(ctx: android.content.Context, canvas: android.graphics.Canvas, name: str, l: i32, t: i32, r: i32, b: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -732,6 +784,7 @@ pub fn Drop.run(me: Drop) needs { ns.android.runtime.Jni } fails { ns.android.ru
             let _ = fly.translation_y(dy)?
             let _ = fly.scale_x(0.08f32)?
             let _ = fly.scale_y(0.08f32)?
+            let _ = fly.rotation(if dx < 0.0f32 { -28.0f32 } else { 28.0f32 })?
             let _ = fly.alpha(0.0f32)?
             let _ = fly.set_duration(360i64)?
             fly.start()?
@@ -775,14 +828,13 @@ pub fn FolderCommit.run(me: FolderCommit) needs { ns.android.runtime.Jni } fails
     }
 }
 
-priv fn swell(v: android.view_.View, size: f32) -> () needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+priv fn swell(v: android.view_.View, size: f32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let a = v.animate()?
     let _ = a.scale_x(size)?
     let _ = a.scale_y(size)?
     let _ = a.set_duration(220i64)?
     let _ = a.set_interpolator(android.view_.animation.OvershootInterpolator.new()?.as_time_interpolator())?
-    let _ = a.start()?
-    ()
+    a.start()?
 }
 
 // Signed distance to the closest other card's middle, or 0 when none is near.
@@ -796,7 +848,7 @@ priv fn nearest(act: android.app.Activity, drag: i32, mid: f32) -> i32 needs { n
             let gap = v.get_top()? + h / 2i32 - mid.to_i32()
             let far = if gap < 0i32 { 0i32 - gap } else { gap }
             let old = if best < 0i32 { 0i32 - best } else { best }
-            if far < h && (best == 0i32 || far < old) { best = gap }
+            if far < h * 3i32 / 2i32 && (best == 0i32 || far < old) { best = if gap == 0i32 { 1i32 } else { gap } }
         }
         id -= 1i32
     }
@@ -804,7 +856,7 @@ priv fn nearest(act: android.app.Activity, drag: i32, mid: f32) -> i32 needs { n
 }
 
 // Folder chip under the pointer, using coordinates in the scrolling note-list body.
-priv fn folder_under(act: android.app.Activity, x: i32, y: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
+priv fn folder_under(act: android.app.Activity, x: i32, y: i32) -> i32 needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     if !shown(act, 98i32)? { return 0i32 }
     let strip = act.find_view_by_id(98i32)?
     let sy = strip.get_top()?
@@ -821,21 +873,6 @@ priv fn folder_under(act: android.app.Activity, x: i32, y: i32) needs { ns.andro
         k += 1i32
     }
     0i32
-}
-
-// Keep folder-hover side effects out of Drag.on_touch's event-state expression.
-priv fn update_folder_hover(act: android.app.Activity, ctx: android.content.Context, folder: i32, previous: i32) -> bool needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
-    if folder == previous { return false }
-    if previous > 0i32 && shown(act, 3000i32 + previous)? {
-        let old_chip = act.find_view_by_id(3000i32 + previous)?
-        let _ = swell(old_chip, 1.0f32)?
-    }
-    if folder > 0i32 {
-        let new_chip = act.find_view_by_id(3000i32 + folder)?
-        let _ = swell(new_chip, 1.08f32)?
-    }
-    let _ = put_int(ctx, "ft", folder)?
-    true
 }
 
 @java.extend("android.view.View.OnTouchListener")
@@ -864,12 +901,15 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             let sy = if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).get_scroll_y()? } else { 0i32 }
             put_int(ctx, "px", pane.get_left()? + event.get_x()?.to_i32())?
             put_int(ctx, "py", pane.get_top()? + event.get_y()?.to_i32() - sy)?
+            put_int(ctx, "ss", sy)?
             return false
         }
         // Horizontal swipe-to-folder has been removed. Folder assignment now uses
         // the same deliberate vertical drag gesture as note sorting and fusion.
         if prefs(ctx)?.get_int("armed", 0i32)? != me.id { return false }
-        let dy = y - me.from
+        let pull = y - me.from
+        let now = if shown(act, 99i32)? { android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).get_scroll_y()? } else { 0i32 }
+        let dy = pull + (now - prefs(ctx)?.get_int("ss", 0i32)?).to_f32()
         let far = dy > dp(ctx, 14.0f32)?.to_f32() || dy < 0.0f32 - dp(ctx, 14.0f32)?.to_f32()
         if action == 2i32 && !me.moving && far {
             me.moving = true
@@ -901,13 +941,20 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
                 put_int(ctx, "tg", target)?
             }
             put_int(ctx, "gap", nearest(act, me.id, mid)?)?
-            put_int(ctx, "half", pane.get_height()? / 2i32)?
-            let body_x = pane.get_left()? + event.get_x()?.to_i32()
-            let body_y = pane.get_top()? + event.get_y()?.to_i32()
+            put_int(ctx, "cy", mid.to_i32() - scroll)?
+            let body_x = prefs(ctx)?.get_int("px", 0i32)? + (event.get_raw_x()? - me.side).to_i32()
+            let finger = prefs(ctx)?.get_int("py", 0i32)? + pull.to_i32()
+            let body_y = finger + scroll
+            if finger < dp(ctx, 170.0f32)? && scroll > 0i32 && shown(act, 99i32)? {
+                android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).scroll_by(0i32, 0i32 - dp(ctx, 14.0f32)?)?
+            }
             let folder = folder_under(act, body_x, body_y)?
             let previous = prefs(ctx)?.get_int("ft", 0i32)?
-            let _ = update_folder_hover(act, ctx, folder, previous)?
-            return true
+            if folder != previous {
+                if previous > 0i32 && shown(act, 3000i32 + previous)? { swell(act.find_view_by_id(3000i32 + previous)?, 1.0f32)? }
+                if folder > 0i32 { swell(act.find_view_by_id(3000i32 + folder)?, 1.08f32)? }
+                put_int(ctx, "ft", folder)?
+            }
         }
         if action == 1i32 || action == 3i32 {
             put_int(ctx, "armed", 0i32)?
@@ -1760,8 +1807,9 @@ priv fn chip(act: android.app.Activity, row: android.widget.LinearLayout, name: 
     let fresh = action == 57i32
     let text = if fresh { "+\nnew folder" } else { "$name\n$count notes" }
     let v = label(ctx, text, 15.0f32, 0xFFF4E9E8u32)?
-    if k > 0i32 { v.set_id(3000i32 + k)? }
-    v.set_text_color_int(color(0xFFFFE4E8u32))?
+    if k > 0i32 && !fresh { v.set_id(3000i32 + k)? }
+    // the dashed "new folder" card is see-through, so its text follows the theme
+    v.set_text_color_int(if fresh { tone(ctx, 0xFFF4E9E8u32)? } else { color(0xFFFFE4E8u32) })?
     v.set_max_lines(2i32)?
     v.set_gravity(if fresh { 17i32 } else { 83i32 })?
     v.set_padding(dp(ctx, 12.0f32)?, 0i32, dp(ctx, 8.0f32)?, dp(ctx, 7.0f32)?)?
@@ -1936,10 +1984,12 @@ priv fn play(ctx: android.content.Context, name: str, bar: ns.android.runtime.We
         let res = ctx.get_resources()?.get_identifier(name, "raw", ctx.get_package_name()?)?
         if res == 0i32 { return }
         let player = android.media.MediaPlayer.create(ctx, res)?
-        if name == "snd_merge1" || name == "snd_merge2" { player.set_volume(0.28f32, 0.28f32)? }
-        if name == "snd_syringe" { player.set_volume(0.78f32, 0.78f32)? }
+        if name == "snd_merge1" || name == "snd_merge2" { player.set_volume_float_float(0.28f32, 0.28f32)? }
+        if name == "snd_syringe" { player.set_volume_float_float(0.55f32, 0.55f32)? }
+        let vol = if name == "snd_syringe" { 0.55f32 } else if name == "snd_merge1" || name == "snd_merge2" { 0.28f32 } else { 0.6f32 }
+        player.set_volume_float_float(vol, vol)?
         player.start()?
-        let job = Sound { player: ns.android.runtime.Jni.new_global_ref(player.as_raw())?, bar, held, left: player.get_duration()? }.into_java()?
+        let job = Sound { player: ns.android.runtime.Jni.new_global_ref(player.as_raw())?, bar, held, left: player.get_duration()?, vol }.into_java()?
         later(job, 40i64)?
     } catch { _ => {} }
 }
@@ -1951,6 +2001,7 @@ pub struct Sound {
     pub bar: ns.android.runtime.WeakRef,
     pub held: bool,
     pub left: i32,
+    pub vol: f32,
 }
 
 pub fn Sound.run(mut me: Sound) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -1964,11 +2015,14 @@ pub fn Sound.run(mut me: Sound) needs { ns.android.runtime.Jni } fails { ns.andr
         let bar = android.view_.View.from_raw(raw)
         // A held sound (the syringe) stops as soon as the plunger is let go.
         let fade = me.held && !bar.is_pressed()?
-        if fade || me.left <= 0i32 {
+        // ease out over about a quarter of a second instead of cutting
+        let vol = if fade { me.vol - 0.09f32 } else { me.vol }
+        if vol <= 0.0f32 || me.left <= 0i32 {
             player.release()?
         } else {
+            player.set_volume_float_float(vol, vol)?
             let next_bar = bar.downgrade()?
-            later(Sound { player: ns.android.runtime.Jni.new_global_ref(me.player.raw)?, bar: next_bar, held: me.held, left: me.left }.into_java()?, 40i64)?
+            later(Sound { player: ns.android.runtime.Jni.new_global_ref(me.player.raw)?, bar: next_bar, held: me.held, left: me.left, vol }.into_java()?, 40i64)?
         }
     } else {
         player.release()?
@@ -2207,6 +2261,7 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
             if shown(act, 115i32)? {
                 let icon = android.widget.ImageView.from_raw(act.find_view_by_id(115i32)?.raw)
                 icon.set_image_resource(sound_icon(ctx, muted == 1i32)?)?
+                icon.set_background(speaker_disc(ctx, muted == 1i32)?)?
                 if muted == 1i32 {
                     icon.set_rotation(-25.0f32)?
                     let turn = icon.animate()?

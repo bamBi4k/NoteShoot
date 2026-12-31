@@ -7,3 +7,9 @@ Blood Notes 0.0.29
 - Kept the planned paper-tear deletion sound and note-rip animation for a future release.
 
 Validation: source and archive checks only. Blood compilation, Android build, and physical-device interaction/audio validation remain outstanding.
+
+Fixes on top:
+- Speaker sits on its own disc, readable on every theme, also after toggling.
+- Folder hover follows the finger (it ignored the drag distance); the list scrolls up near the top; notes tilt as they fly in.
+- Fusion goo is drawn live from the two card centres (no more looping sprite frames).
+- Syringe volume 0.78 -> 0.55.
