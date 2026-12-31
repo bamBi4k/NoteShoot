@@ -1984,10 +1984,10 @@ priv fn play(ctx: android.content.Context, name: str, bar: ns.android.runtime.We
         let res = ctx.get_resources()?.get_identifier(name, "raw", ctx.get_package_name()?)?
         if res == 0i32 { return }
         let player = android.media.MediaPlayer.create(ctx, res)?
-        if name == "snd_merge1" || name == "snd_merge2" { player.set_volume_float_float(0.28f32, 0.28f32)? }
-        if name == "snd_syringe" { player.set_volume_float_float(0.55f32, 0.55f32)? }
+        if name == "snd_merge1" || name == "snd_merge2" { player.set_volume(0.28f32, 0.28f32)? }
+        if name == "snd_syringe" { player.set_volume(0.55f32, 0.55f32)? }
         let vol = if name == "snd_syringe" { 0.55f32 } else if name == "snd_merge1" || name == "snd_merge2" { 0.28f32 } else { 0.6f32 }
-        player.set_volume_float_float(vol, vol)?
+        player.set_volume(vol, vol)?
         player.start()?
         let job = Sound { player: ns.android.runtime.Jni.new_global_ref(player.as_raw())?, bar, held, left: player.get_duration()?, vol }.into_java()?
         later(job, 40i64)?
@@ -2020,7 +2020,7 @@ pub fn Sound.run(mut me: Sound) needs { ns.android.runtime.Jni } fails { ns.andr
         if vol <= 0.0f32 || me.left <= 0i32 {
             player.release()?
         } else {
-            player.set_volume_float_float(vol, vol)?
+            player.set_volume(vol, vol)?
             let next_bar = bar.downgrade()?
             later(Sound { player: ns.android.runtime.Jni.new_global_ref(me.player.raw)?, bar: next_bar, held: me.held, left: me.left, vol }.into_java()?, 40i64)?
         }
