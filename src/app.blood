@@ -572,6 +572,7 @@ pub struct Fx {
     pub paint: ns.android.runtime.GlobalRef,
     pub start: i64,
     pub splash: bool,
+    pub shot: ns.android.runtime.GlobalRef,
     pub ty: f32,
 }
 
@@ -609,6 +610,10 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
         canvas.rotate(card.get_rotation()?)?
         canvas.scale(card.get_scale_x()?, card.get_scale_y()?)?
         // from here on, coordinates are relative to the card's centre
+        paint.set_color(color(0xFFFFFFFFu32))?
+        let picture = android.graphics.Bitmap.from_raw(me.shot.raw)
+        canvas.draw_bitmap_bitmap_float_float_paint(picture, (0i32 - cw0 / 2i32).to_f32(), (0i32 - ch0 / 2i32).to_f32(), paint)?
+        paint.set_color(color(0xFFC8102Eu32))?
         let base = ch0 / 2i32 - u / 2i32
         let l = 0i32 - cw0 / 2i32
         let r = l + cw0
@@ -629,6 +634,7 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
         sprite(ctx, canvas, "lipr", r - cw, top, r, low)?
         canvas.restore()?
         let gap = p.get_int("gap", 0i32)?
+        if gap == 0i32 { me.ty = -1.0f32 }
         if gap != 0i32 {
             let cy = my.to_i32()
             let want = (p.get_int("cy", 0i32)? + gap).to_f32()
@@ -639,65 +645,67 @@ pub fn Fx.on_draw(mut me: Fx, this: android.view_.View, canvas: android.graphics
     if !me.splash || t < 0.55f32 { this.post_invalidate_on_animation()? }
 }
 
-priv fn root2(v: f32) -> f32 {
-    if v <= 0.0f32 { return 0.0f32 }
-    let g = if v > 1.0f32 { v / 2.0f32 } else { 1.0f32 }
-    let i = 0i32
-    while i < 14i32 {
-        g = (g + v / g) * 0.5f32
-        i += 1i32
-    }
-    g
-}
+priv fn root2(v: f32) -> f32 { if v > 0.0f32 { std.f32.sqrt(v) } else { 0.0f32 } }
 
-// Half-width at height y. Two round fields add up (a metaball), solved exactly,
-// and a concave thread is blended in so nothing ever looks like a straight bar.
-priv fn liquid(y: f32, a: f32, ra: f32, b: f32, rb: f32, thread: f32) -> f32 {
-    let da = (y - a) * (y - a)
-    let db = (y - b) * (y - b)
-    let mid = da + db - ra * ra - rb * rb
-    let end = da * db - ra * ra * db - rb * rb * da
-    let disc = mid * mid - 4.0f32 * end
-    let w = if disc > 0.0f32 { root2((root2(disc) - mid) * 0.5f32) } else { 0.0f32 }
-    if (y - a) * (y - b) >= 0.0f32 { return w }
-    let q = 2.0f32 * (y - a) / (b - a) - 1.0f32
-    let th = thread * (0.35f32 + 0.65f32 * q * q * q * q)
-    let soft = thread * 0.35f32
-    (w + th + root2((w - th) * (w - th) + soft * soft)) * 0.5f32
-}
+// Half-width of one round drop at height y.
+priv fn drop_at(y: f32, c: f32, r: f32) -> f32 { root2(r * r - (y - c) * (y - c)) }
 
+// All numbers here are in screen-width percents, so they stay small and exact.
 priv fn goo(canvas: android.graphics.Canvas, paint: android.graphics.Paint, x: i32, ya: i32, gap: i32, u: i32, t: f32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let unit = u.to_f32()
-    let far = (if gap < 0i32 { 0i32 - gap } else { gap }).to_f32()
-    let stretch = far / (far + 30.0f32 * unit)
-    let ra = (7.6f32 - stretch * 1.4f32) * unit
-    let rb = (6.4f32 - stretch * 1.4f32) * unit
-    let a = ya.to_f32()
-    let b = a + gap.to_f32()
-    let top = (if a < b { a } else { b }) - 11.0f32 * unit
-    let end = (if a < b { b } else { a }) + 11.0f32 * unit
-    let step = (end - top) / 96.0f32
+    let span = gap.to_f32() / unit
+    let far = if span < 0.0f32 { 0.0f32 - span } else { span }
+    // 0 = touching, 1 = about to snap
+    let pull = if far / 70.0f32 > 1.0f32 { 1.0f32 } else { far / 70.0f32 }
+    let torn = pull >= 1.0f32
+    let ra = 8.0f32 - pull * 2.0f32
+    let rb = 6.6f32 - pull * 1.6f32
+    let a = 0.0f32
+    let b = span
+    let lo = if a < b { a } else { b }
+    let hi = if a < b { b } else { a }
+    let top = lo - 11.0f32
+    let end = hi + 11.0f32
+    let step = (end - top) / 120.0f32
     let cx = x.to_f32()
+    let cy = ya.to_f32()
     let path = android.graphics.Path.new()?
     let layer = 0i32
     while layer < 3i32 {
-        let inset = layer.to_f32() * 0.8f32 * unit
-        let lift = layer.to_f32() * -0.35f32 * unit
+        let inset = layer.to_f32() * 0.75f32
         paint.set_color(color(if layer == 0i32 { 0xFF3D0008u32 } else if layer == 1i32 { 0xFF76040Fu32 } else { 0xFF970B1Du32 }))?
-        let thread = 4.6f32 * unit * (1.0f32 - stretch * 0.75f32) - inset
-        path.reset()?
         let side = 0i32
+        path.reset()?
         let started = false
         while side < 2i32 {
             let i = 0i32
-            while i <= 96i32 {
-                let k = if side == 0i32 { i } else { 96i32 - i }
+            while i <= 120i32 {
+                let k = if side == 0i32 { i } else { 120i32 - i }
                 let y = top + step * k.to_f32()
-                let w = liquid(y, a, ra - inset, b, rb - inset, thread)
-                if w > 0.2f32 {
-                    let breathe = 1.0f32 + wave(k.to_f32() * 0.022f32 + t * 0.45f32 + side.to_f32() * 0.4f32) * 0.05f32
-                    let px = cx + lift + (if side == 0i32 { w * breathe } else { 0.0f32 - w * breathe })
-                    if started { path.line_to(px, y + lift)? } else { path.move_to(px, y + lift)? }
+                let da = drop_at(y, a, ra - inset)
+                let db = drop_at(y, b, rb - inset)
+                let w = if da > db { da } else { db }
+                if y > lo && y < hi {
+                    let q = (y - lo) / (hi - lo)
+                    let s = 2.0f32 * q - 1.0f32
+                    let end4 = s * s * s * s
+                    // thick at both drops, thinning in the middle as it is pulled
+                    let waist = 5.4f32 * (1.0f32 - pull) * (1.0f32 - pull) + 0.9f32
+                    let thread = waist + (5.6f32 - waist) * end4 - inset
+                    // once torn, only the two tapering tails remain
+                    let tail = if torn { (end4 - 0.25f32) * 5.0f32 - inset } else { thread }
+                    let blend = if torn { tail } else { thread }
+                    let d = w - blend
+                    w = (w + blend + root2(d * d + 2.2f32)) * 0.5f32
+                }
+                if w > 10.0f32 { w = 10.0f32 }
+                if w > 0.15f32 {
+                    // a slow sag and swell keep the surface alive
+                    let sway = wave(k.to_f32() / 240.0f32 + t * 0.35f32) * pull * 2.4f32
+                    let breathe = 1.0f32 + wave(k.to_f32() * 0.017f32 + t * 0.5f32 + side.to_f32() * 0.37f32) * 0.07f32
+                    let px = cx + (sway + (if side == 0i32 { w * breathe } else { 0.0f32 - w * breathe }) - inset * 0.3f32) * unit
+                    let py = cy + y * unit
+                    if started { path.line_to(px, py)? } else { path.move_to(px, py)? }
                     started = true
                 }
                 i += 1i32
@@ -711,8 +719,8 @@ priv fn goo(canvas: android.graphics.Canvas, paint: android.graphics.Paint, x: i
     paint.set_color(color(0x80FFB4BCu32))?
     paint.set_stroke_width(1.2f32 * unit)?
     paint.set_stroke_cap(android.graphics.Paint_Cap.ROUND()?)?
-    let high = if a < b { a } else { b }
-    canvas.draw_line(cx - 4.4f32 * unit, high - 1.6f32 * unit, cx - 2.6f32 * unit, high - 4.2f32 * unit, paint)?
+    let high = cy + lo * unit
+    canvas.draw_line(cx - 4.6f32 * unit, high - 1.8f32 * unit, cx - 2.8f32 * unit, high - 4.4f32 * unit, paint)?
 }
 
 priv fn sprite(ctx: android.content.Context, canvas: android.graphics.Canvas, name: str, l: i32, t: i32, r: i32, b: i32) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
@@ -725,7 +733,22 @@ priv fn effect(act: android.app.Activity, splash: bool) needs { ns.android.runti
     let ctx = act.as_context()
     let paint = android.graphics.Paint.new()?
     paint.set_anti_alias(true)?
-    let view = Fx { paint: ns.android.runtime.Jni.new_global_ref(paint.as_raw())?, start: android.os.SystemClock.uptime_millis()?, splash, ty: -1.0f32 }.into_java_context(ctx)?
+    let bw = 1i32
+    let bh = 1i32
+    let held = prefs(ctx)?.get_int("dragid", 0i32)?
+    let ready = !splash && shown(act, 1000i32 + held)?
+    if ready {
+        let c = act.find_view_by_id(1000i32 + held)?
+        bw = c.get_width()?
+        bh = c.get_height()?
+    }
+    let picture = android.graphics.Bitmap.create_bitmap_int_int_config(bw, bh, android.graphics.Bitmap_Config.ARGB_8888()?)?
+    if ready {
+        let c = act.find_view_by_id(1000i32 + held)?
+        c.draw(android.graphics.Canvas.new_bitmap(picture)?)?
+        c.set_alpha(0.0f32)?
+    }
+    let view = Fx { paint: ns.android.runtime.Jni.new_global_ref(paint.as_raw())?, start: android.os.SystemClock.uptime_millis()?, splash, shot: ns.android.runtime.Jni.new_global_ref(picture.as_raw())?, ty: -1.0f32 }.into_java_context(ctx)?
     view.set_id(110i32)?
     let lp = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 48i32)?
     act.add_content_view(view, lp.as_layout_params())?
@@ -819,7 +842,7 @@ pub fn Drop.run(me: Drop) needs { ns.android.runtime.Jni } fails { ns.android.ru
             let _ = fly.scale_x(0.06f32)?
             let _ = fly.scale_y(0.06f32)?
             let _ = fly.rotation(if dx < 0.0f32 { -35.0f32 } else { 35.0f32 })?
-            let _ = fly.alpha(0.2f32)?
+            let _ = fly.alpha(0.0f32)?
             let _ = fly.set_duration(230i64)?
             let _ = fly.set_interpolator(android.view_.animation.AccelerateInterpolator.new()?.as_time_interpolator())?
             fly.start()?
@@ -897,7 +920,7 @@ priv fn nearest(act: android.app.Activity, drag: i32, mid: f32) -> i32 needs { n
             let gap = v.get_top()? + h / 2i32 - mid.to_i32()
             let far = if gap < 0i32 { 0i32 - gap } else { gap }
             let old = if best < 0i32 { 0i32 - best } else { best }
-            if far < h * 3i32 / 2i32 && (best == 0i32 || far < old) { best = if gap == 0i32 { 1i32 } else { gap } }
+            if far < h * 5i32 / 2i32 && (best == 0i32 || far < old) { best = if gap == 0i32 { 1i32 } else { gap } }
         }
         id -= 1i32
     }
@@ -921,18 +944,18 @@ priv fn folder_dock(act: android.app.Activity) needs { ns.android.runtime.Jni } 
     row.set_background_color(tone(ctx, 0xFF0A0D12u32)?)?
     row.set_padding(dp(ctx, 16.0f32)?, 0i32, dp(ctx, 16.0f32)?, 0i32)?
     let room = (list.get_width()? - dp(ctx, 32.0f32)?) / (n + 1i32) - dp(ctx, 8.0f32)?
-    let full = dp(ctx, 108.0f32)?
+    let full = dp(ctx, 128.0f32)?
     let wide = if room < full { room } else { full }
     let k = 0i32
     while k <= n {
         let name = if k == 0i32 { "All" } else { p.get_string("f$k", "")? }
-        let v = label(ctx, name, 14.0f32, 0xFFF4E9E8u32)?
+        let v = label(ctx, short(name), 14.0f32, 0xFFF4E9E8u32)?
         v.set_text_color_int(color(0xFFFFE4E8u32))?
         v.set_id(4000i32 + k)?
         v.set_max_lines(1i32)?
         v.set_gravity(81i32)?
         v.set_background(ctx.get_drawable(art(ctx, "dir_shut")?)?)?
-        let lp = android.widget.LinearLayout_LayoutParams.new_int_int(wide, dp(ctx, 92.0f32)?)?
+        let lp = android.widget.LinearLayout_LayoutParams.new_int_int(wide, dp(ctx, 106.0f32)?)?
         lp.set_margins(0i32, 0i32, dp(ctx, 8.0f32)?, 0i32)?
         row.add_view_view_layout_params(v.as_view(), lp.as_layout_params())?
         k += 1i32
@@ -963,7 +986,7 @@ priv fn dock_hit(act: android.app.Activity, x: i32, y: i32) -> i32 needs { ns.an
     let n = p.get_int("fn", 0i32)?
     if n == 0i32 { return 0i32 }
     let at = p.get_int("dt", 0i32)?
-    if y < at - dp(ctx, 20.0f32)? || y > at + dp(ctx, 112.0f32)? { return 0i32 }
+    if y < at - dp(ctx, 20.0f32)? || y > at + dp(ctx, 126.0f32)? { return 0i32 }
     let k = 0i32
     while k <= n {
         if shown(act, 4000i32 + k)? {
@@ -1046,7 +1069,7 @@ pub fn Drag.on_touch(mut me: Drag, pane: android.view_.View, event: android.view
             put_int(ctx, "cy", mid.to_i32() - scroll)?
             let body_x = prefs(ctx)?.get_int("px", 0i32)? + (event.get_raw_x()? - me.side).to_i32()
             let finger = prefs(ctx)?.get_int("py", 0i32)? + pull.to_i32()
-            let edge = prefs(ctx)?.get_int("dt", 0i32)? + dp(ctx, 112.0f32)?
+            let edge = prefs(ctx)?.get_int("dt", 0i32)? + dp(ctx, 126.0f32)?
             if finger > edge && finger < edge + dp(ctx, 60.0f32)? && scroll > 0i32 && shown(act, 99i32)? {
                 android.widget.ScrollView.from_raw(act.find_view_by_id(99i32)?.raw).scroll_by(0i32, 0i32 - dp(ctx, 14.0f32)?)?
             }
@@ -1131,7 +1154,7 @@ priv fn show_settings(act: android.app.Activity) needs { ns.android.runtime.Jni 
     } else {
         add(ctx, body, button(act, "START HOSTING", 16i32, 0i32)?.as_view())?
     }
-    add(ctx, body, button(act, "ABOUT / LICENSE  ·  v0.0.30", 34i32, 0i32)?.as_view())?
+    add(ctx, body, button(act, "ABOUT / LICENSE  ·  v0.0.31", 34i32, 0i32)?.as_view())?
     present(act, body)?
 }
 
@@ -1141,7 +1164,7 @@ priv fn show_about(act: android.app.Activity) needs { ns.android.runtime.Jni } f
     body.set_id(107i32)?
     add(ctx, body, button(act, "< BACK", 14i32, 0i32)?.as_view())?
     add(ctx, body, label(ctx, "BLOOD NOTES", 34.0f32, 0xFFD7263Du32)?.as_view())?
-    add(ctx, body, label(ctx, "VERSION 0.0.30", 17.0f32, 0xFFFFB4A8u32)?.as_view())?
+    add(ctx, body, label(ctx, "VERSION 0.0.31", 17.0f32, 0xFFFFB4A8u32)?.as_view())?
     add(ctx, body, label(ctx, "A little vessel for big thoughts.\nA quiet place to leave a mark.\n\nForged in code. Kept in ink.\nMade with care by bamBi4k.", 21.0f32, 0xFFF4E9E8u32)?.as_view())?
     add(ctx, body, label(ctx, "OPEN SOURCE / MIT LICENSE", 19.0f32, 0xFFD7263Du32)?.as_view())?
     add(ctx, body, label(ctx, "Copyright (c) 2026 bamBi4k\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.", 14.0f32, 0xFFFFB4A8u32)?.as_view())?
@@ -1903,6 +1926,12 @@ priv fn folder_button(act: android.app.Activity, parent: android.widget.LinearLa
     add(ctx, parent, v.as_view())?
 }
 
+priv fn short(name: str) -> str {
+    if name.len() <= 10u64 { return name.clone() }
+    let cut = name.floor_char_boundary(10u64)
+    name[0..cut].clone()
+}
+
 priv fn chip(act: android.app.Activity, row: android.widget.LinearLayout, name: str, action: i32, on: bool) needs { ns.android.runtime.Jni } fails { ns.android.runtime.JavaError } {
     let ctx = act.as_context()
     let k = action - 60i32
@@ -1914,7 +1943,7 @@ priv fn chip(act: android.app.Activity, row: android.widget.LinearLayout, name: 
         id -= 1i32
     }
     let fresh = action == 57i32
-    let text = if fresh { "+\nnew folder" } else { "$name\n$count notes" }
+    let text = if fresh { "+\nnew folder" } else { "${short(name)}\n$count notes" }
     let v = label(ctx, text, 15.0f32, 0xFFF4E9E8u32)?
     if k > 0i32 && !fresh { v.set_id(3000i32 + k)? }
     // the dashed "new folder" card is see-through, so its text follows the theme
@@ -1925,7 +1954,7 @@ priv fn chip(act: android.app.Activity, row: android.widget.LinearLayout, name: 
     v.set_background(ctx.get_drawable(art(ctx, if fresh { "empty" } else if on { "dir_open" } else { "dir_shut" })?)?)?
     v.set_on_click_listener(Tap { act: act.downgrade()?, action, id: 0i32 }.into_java()?)?
     if k > 0i32 && !fresh { v.set_on_long_click_listener(Hold { act: act.downgrade()?, id: 0i32 - k }.into_java()?)? }
-    let lp = android.widget.LinearLayout_LayoutParams.new_int_int(dp(ctx, 108.0f32)?, dp(ctx, 92.0f32)?)?
+    let lp = android.widget.LinearLayout_LayoutParams.new_int_int(dp(ctx, 128.0f32)?, dp(ctx, 106.0f32)?)?
     lp.set_margins(0i32, 0i32, dp(ctx, 10.0f32)?, 0i32)?
     row.add_view_view_layout_params(v.as_view(), lp.as_layout_params())?
     if on {
@@ -1966,7 +1995,7 @@ priv fn folder_sheet(act: android.app.Activity, id: i32) needs { ns.android.runt
     while k < n {
         let turn = k.to_f32() / n.to_f32()
         let name = if k == 0i32 { "none" } else { p.get_string("f$k", "")? }
-        orb(act, root, name, 70i32 + k, id, cx, cy, sine(turn) * 1.35f32, 0.0f32 - sine(turn + 0.25f32) * 1.35f32)?
+        orb(act, root, short(name), 70i32 + k, id, cx, cy, sine(turn) * 1.35f32, 0.0f32 - sine(turn + 0.25f32) * 1.35f32)?
         k += 1i32
     }
     let full = android.widget.FrameLayout_LayoutParams.new_int_int_int(-1i32, -1i32, 51i32)?
@@ -2344,7 +2373,7 @@ pub fn Tap.on_click(me: Tap, _view: android.view_.View) needs { ns.android.runti
         }
         if a == 57i32 { show_new_folder(act)? }
         if a == 58i32 {
-            let name = field(act, 113i32)?
+            let name = short(field(act, 113i32)?)
             if name.len() > 0 {
                 let n = prefs(ctx)?.get_int("fn", 0i32)? + 1i32
                 put_str(ctx, "f$n", name)?

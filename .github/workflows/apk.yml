@@ -17,7 +17,7 @@ jobs:
           sed -i "s|@drawable/ic_blood_launcher|@drawable/app_icon|g" host/android-host/app/src/main/AndroidManifest.xml
           sed -i 's|</application>|<receiver android:name="com.tns.gen.android.appwidget.AppWidgetProvider_NotesWidget" android:exported="false" android:label="Blood Notes"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/></receiver></application>|' host/android-host/app/src/main/AndroidManifest.xml
           grep -q "permission.INTERNET" host/android-host/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' host/android-host/app/src/main/AndroidManifest.xml
-          sed -i -E 's/versionCode .*/versionCode 30/; s/versionName .*/versionName "0.0.30"/' host/android-host/app/build.gradle
+          sed -i -E 's/versionCode .*/versionCode 31/; s/versionName .*/versionName "0.0.31"/' host/android-host/app/build.gradle
           mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
           curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
           sh install.sh --version 0.0.25
